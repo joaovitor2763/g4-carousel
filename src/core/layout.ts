@@ -226,7 +226,7 @@ function PostSlide({ carousel, slide, index, assets }: SlideProps) {
 
 const NOTE_PALETTES = {
   dark: { background: "#000000", text: "#FFFFFF", muted: "#8E8E93", chrome: "#1C1C1E", icon: "#FFFFFF", placeholder: "#2C2C2E" },
-  light: { background: "#FFFFFF", text: "#000000", muted: "#8E8E93", chrome: "#F2F2F7", icon: "#1C1C1E", placeholder: "#E5E5EA" },
+  light: { background: "#FAF8F3", text: "#1C1B19", muted: "#8F8C85", chrome: "#EEEBE4", icon: "#2A2925", placeholder: "#E6E2D9" },
 } as const;
 
 function Icon({ size, color, paths, strokeWidth = 2 }: { size: number; color: string; paths: string[]; strokeWidth?: number }) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BadgeCheck, BarChart2, Bookmark, ChevronLeft, ChevronRight, Heart, MessageCircle, MoreHorizontal, Repeat2, Send, Share } from "lucide-react";
+import { BadgeCheck, BarChart2, Bookmark, ChevronLeft, ChevronRight, Heart, MessageCircle, MoreHorizontal, Repeat2, Send, Share, UserRound } from "lucide-react";
 import { FORMATS } from "../../src/core/formats.ts";
 import type { Carousel } from "../../src/core/schema.ts";
 import { assetUrl } from "./api";
@@ -20,13 +20,17 @@ type Colors = (typeof THEMES)["light"];
 
 function Avatar({ carousel, size, ring }: { carousel: Carousel; size: number; ring?: boolean }) {
   const { avatar, name, handle } = carousel.profile;
-  const initials = (name || handle || "?")
+  const initials = (name || handle)
     .split(/\s+/)
     .slice(0, 2)
     .map((part) => part[0]?.toUpperCase())
     .join("");
   const inner = avatar ? (
     <img src={assetUrl(avatar)} alt="" className="size-full rounded-full object-cover" />
+  ) : !initials ? (
+    <span className="flex size-full items-center justify-center rounded-full bg-[#cfd9de] text-white">
+      <UserRound style={{ width: size * 0.55, height: size * 0.55 }} strokeWidth={2.4} />
+    </span>
   ) : (
     <span className="flex size-full items-center justify-center rounded-full bg-[#d9d9d6] font-semibold text-[#3a3a3a]" style={{ fontSize: size * 0.36 }}>
       {initials}
@@ -237,14 +241,26 @@ function XPost({ carousel, onIndex, colors }: { carousel: Carousel; onIndex: (in
   );
 }
 
-function GhostPost({ colors, wide }: { colors: Colors; wide?: boolean }) {
+function GhostPost({ colors, lines }: { colors: Colors; lines?: boolean }) {
+  if (lines) {
+    return (
+      <div className="flex gap-2.5 px-3 pt-3 pb-5 opacity-70" aria-hidden>
+        <span className="size-10 shrink-0 rounded-full" style={{ background: colors.chip }} />
+        <span className="flex flex-1 flex-col gap-2 pt-1">
+          <span className="h-2.5 w-32 rounded-full" style={{ background: colors.chip }} />
+          <span className="h-2.5 w-[85%] rounded-full" style={{ background: colors.chip }} />
+          <span className="h-2.5 w-[60%] rounded-full" style={{ background: colors.chip }} />
+        </span>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-2.5 px-3 py-4 opacity-60" aria-hidden>
       <div className="flex items-center gap-2.5">
         <span className="size-8 rounded-full" style={{ background: colors.chip }} />
         <span className="h-2.5 w-28 rounded-full" style={{ background: colors.chip }} />
       </div>
-      <span className={cx("w-full rounded-md", wide ? "aspect-[16/7]" : "aspect-square")} style={{ background: colors.chip }} />
+      <span className="aspect-square w-full rounded-md" style={{ background: colors.chip }} />
     </div>
   );
 }
@@ -254,12 +270,20 @@ export function FeedSimulator({ carousel, index, onIndex, platform, theme }: { c
   const vars = { background: colors.bg, ["--feed-bg" as string]: colors.bg, ["--feed-line" as string]: colors.line };
   if (platform === "x") {
     return (
-      <div key="x" className="w-full max-w-[520px] animate-[fade_240ms_var(--ease-out)_both] overflow-hidden rounded-[28px] shadow-float ring-1 ring-black/5" style={vars}>
-        <div className="flex h-12 items-center border-b px-4 text-[15px] font-bold" style={{ color: colors.text, borderColor: colors.line }}>
-          Para você
+      <div key="x" className="my-auto w-full max-w-[560px] animate-[fade_240ms_var(--ease-out)_both] overflow-hidden rounded-[24px] shadow-float ring-1 ring-black/5 dark:ring-white/8" style={vars}>
+        <div className="grid grid-cols-2 border-b text-[15px]" style={{ borderColor: colors.line }}>
+          <span className="flex justify-center pt-3.5">
+            <span className="flex flex-col items-center gap-3 font-bold" style={{ color: colors.text }}>
+              Para você
+              <span className="h-1 w-full rounded-full bg-[#1d9bf0]" />
+            </span>
+          </span>
+          <span className="flex justify-center pt-3.5 font-medium" style={{ color: colors.muted }}>
+            Seguindo
+          </span>
         </div>
         <XPost carousel={carousel} onIndex={onIndex} colors={colors} />
-        <GhostPost colors={colors} wide />
+        <GhostPost colors={colors} lines />
       </div>
     );
   }

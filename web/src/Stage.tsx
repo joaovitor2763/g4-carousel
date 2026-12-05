@@ -13,6 +13,7 @@ type Props = {
   onAdd: () => void;
   onReorder: (from: number, to: number) => void;
   warned: Set<string>;
+  notices: string[];
   corner: ReactNode;
 };
 
@@ -128,7 +129,7 @@ function useReorder(strip: RefObject<HTMLDivElement | null>, total: number, onRe
   return { drag, settling, handlers, offset };
 }
 
-export function Stage({ carousel, index, direction, onSelect, onAdd, onReorder, warned, corner }: Props) {
+export function Stage({ carousel, index, direction, onSelect, onAdd, onReorder, warned, notices, corner }: Props) {
   const { width, height } = FORMATS[carousel.format];
   const total = carousel.slides.length;
   const strip = useRef<HTMLDivElement>(null);
@@ -168,6 +169,15 @@ export function Stage({ carousel, index, direction, onSelect, onAdd, onReorder, 
           <ChevronRight />
         </IconButton>
       </div>
+      {notices.length > 0 && (
+        <div className="flex justify-center px-4 pb-2.5">
+          <span role="status" title={notices.join("\n")} className="inline-flex max-w-full animate-pop items-center gap-2 rounded-full bg-accent/20 py-1.5 pr-3.5 pl-3 text-[12px] leading-tight text-ink ring-1 ring-accent-strong/25 dark:bg-accent/15">
+            <span className="size-1.5 shrink-0 rounded-full bg-accent-strong" />
+            <span className="line-clamp-2">{notices[0]}</span>
+            {notices.length > 1 && <span className="shrink-0 text-soft">+{notices.length - 1}</span>}
+          </span>
+        </div>
+      )}
       <div className="flex justify-center px-3 pb-3 sm:pb-4">
         <div ref={strip} className="flex max-w-full gap-3 overflow-x-auto rounded-[24px] bg-chip px-3.5 pt-3.5 pb-2.5 [scrollbar-width:none]" aria-label="Todos os slides. Arraste para reordenar.">
           {carousel.slides.map((s, i) => {

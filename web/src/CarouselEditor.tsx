@@ -255,7 +255,7 @@ export function CarouselEditor({ id }: { id: string }) {
         <div className="flex min-w-0 flex-col gap-3">
           {saveError && <Notice tone="bad">A última mudança não foi salva. {saveError}</Notice>}
           {view === "edit" ? (
-            <Stage carousel={carousel} index={index} direction={direction} onSelect={select} onAdd={addSlide} onReorder={reorder} warned={warned} corner={viewSwitch} />
+            <Stage carousel={carousel} index={index} direction={direction} onSelect={select} onAdd={addSlide} onReorder={reorder} warned={warned} notices={slideWarnings.map((w) => w.message)} corner={viewSwitch} />
           ) : (
             <div className="relative flex flex-col overflow-hidden rounded-[32px] bg-chip max-lg:min-h-[640px] lg:sticky lg:top-[92px] lg:h-[calc(100dvh-124px)]" style={{ viewTransitionName: "stage" }}>
               <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
@@ -267,10 +267,6 @@ export function CarouselEditor({ id }: { id: string }) {
               </div>
             </div>
           )}
-          {view === "edit" &&
-            slideWarnings.map((w) => (
-              <Notice key={w.message}>{w.message}</Notice>
-            ))}
         </div>
         {view === "feed" ? (
           <div className="flex min-w-0 animate-[fade_200ms_ease-out_both] flex-col gap-3">
