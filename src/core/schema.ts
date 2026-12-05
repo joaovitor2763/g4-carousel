@@ -16,8 +16,8 @@ const imageSource = z
   .describe("URL https, data URI (data:image/...) ou caminho de arquivo local (só na CLI e no servidor local)");
 
 export const ProfileSchema = z.object({
-  name: z.string().max(60).default("").describe("Nome exibido, ex.: Thiago Nigro. Obrigatório no estilo post"),
-  handle: z.string().max(40).default("").describe("Usuário sem @, ex.: ThiagoNigro"),
+  name: z.string().max(60).default("").describe("Nome exibido, ex.: Instagram. Obrigatório no estilo post"),
+  handle: z.string().max(40).default("").describe("Usuário sem @, ex.: instagram"),
   avatar: imageSource.optional().describe("Foto do perfil"),
   verified: z.boolean().default(false).describe("Mostra o selo azul de verificado"),
 });
@@ -78,6 +78,7 @@ export const CarouselSchema = z.object({
   profile: ProfileSchema.default({ name: "", handle: "", verified: false }).describe("Perfil do cabeçalho; só no estilo post"),
   header: HeaderSchema.default({ avatar: true, name: true, handle: true, verified: true }),
   pageNumber: z.boolean().default(false).describe("Mostra 1/6 no canto inferior"),
+  caption: z.string().max(2200).default("").describe("Legenda do post no feed (Instagram, X). Não aparece nos slides; o editor a mostra no simulador de feed"),
   slides: z.array(SlideSchema).min(1).max(20),
   createdAt: z.string().optional(),
   updatedAt: z.string().optional(),
@@ -125,11 +126,13 @@ export function carouselJsonSchema() {
   return z.toJSONSchema(CarouselSchema, { io: "input" });
 }
 
+export const EXAMPLE_AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJnIiBjeD0iMC4yOCIgY3k9IjEuMDUiIHI9IjEuMjUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI0ZGREQ1NSIvPjxzdG9wIG9mZnNldD0iMC4xMiIgc3RvcC1jb2xvcj0iI0ZGREQ1NSIvPjxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI0ZGNTQzRSIvPjxzdG9wIG9mZnNldD0iMC43IiBzdG9wLWNvbG9yPSIjQzgzN0FCIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUI0RkUwIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjE2MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIzOCIgeT0iMzgiIHdpZHRoPSI4NCIgaGVpZ2h0PSI4NCIgcng9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iOSIvPjxjaXJjbGUgY3g9IjgwIiBjeT0iODAiIHI9IjE5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iOSIvPjxjaXJjbGUgY3g9IjEwNCIgY3k9IjU2IiByPSI1LjUiIGZpbGw9IiNmZmYiLz48L3N2Zz4=";
+
 export const EXAMPLE: CarouselInput = {
   title: "Salário no Brasil x EUA",
   format: "portrait",
   theme: "light",
-  profile: { name: "Thiago Nigro", handle: "ThiagoNigro", verified: true },
+  profile: { name: "Instagram", handle: "instagram", verified: true, avatar: EXAMPLE_AVATAR },
   slides: [
     { text: "E se você ganhasse o mesmo salário, só que nos **EUA?**", textSize: "xl", align: "top" },
     {

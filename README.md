@@ -19,6 +19,13 @@ O mesmo núcleo atende quatro entradas:
 
 O MVP roda só local, sem autenticação. Não exponha a porta.
 
+## Editor
+
+- **Slide:** o slide grande no centro, as miniaturas embaixo e o painel com as abas Texto, Visual e Perfil (ou Nota) à direita.
+- **Feed:** simula o carrossel no feed do Instagram (celular com deslize entre slides) e do X (grade de até 4 imagens, com o recorte real). A legenda e a conta que publica ficam nesse modo. É uma simulação: a aparência real pode variar.
+- **Atalhos:** ←/→ trocam de slide, ⌘B negrito, ⌘E destaque, ⌘D duplica, ⌘↵ cria um slide, ⌘S salva na hora.
+- Apagar um slide ou um carrossel mostra "Desfazer" por 5 s.
+
 ## Começar
 
 ```bash
@@ -39,7 +46,7 @@ Um carrossel é um JSON. O schema completo sai em `carousel schema`, `GET /api/s
   "title": "Salário no Brasil x EUA",
   "format": "portrait",
   "theme": "light",
-  "profile": { "name": "Thiago Nigro", "handle": "ThiagoNigro", "verified": true, "avatar": "avatar.png" },
+  "profile": { "name": "Instagram", "handle": "instagram", "verified": true, "avatar": "avatar.png" },
   "header": { "avatar": true, "name": true, "handle": true, "verified": true },
   "pageNumber": false,
   "slides": [
@@ -55,6 +62,7 @@ Um carrossel é um JSON. O schema completo sai em `carousel schema`, `GET /api/s
 | `format`                      | `portrait` (1080×1350), `tall` (1080×1440), `square` (1080×1080) | `portrait` |
 | `theme`                       | `light`, `dark`                            | `light`     |
 | `accent`                      | `#rrggbb`: destaque, número da seção, marcador | `#FFD60A` |
+| `caption`                     | legenda do post no feed; não entra nos slides | `""`     |
 | `notes.date`                  | texto da data no topo (só `notes`)         | `""`        |
 | `notes.controls`              | botões do topo e barra de ferramentas      | `true`      |
 | `header.*`                    | mostra ou esconde foto, nome, @ e selo     | tudo `true` |
@@ -90,7 +98,7 @@ Agentes editam sem reenviar o carrossel inteiro. As operações rodam em ordem, 
 
 | `op`             | Campos                                                              |
 | ---------------- | ------------------------------------------------------------------- |
-| `settings`       | `set`: `title`, `style`, `format`, `theme`, `accent`, `notes`, `profile`, `header`, `pageNumber` |
+| `settings`       | `set`: `title`, `style`, `format`, `theme`, `accent`, `caption`, `notes`, `profile`, `header`, `pageNumber` |
 | `updateSlide`    | `slide` (id), `set`: só os campos que mudam; `image: null` tira     |
 | `addSlide`       | `slide`, `at` (posição de 0; sem `at`, no fim)                      |
 | `removeSlide`    | `slide`                                                             |
