@@ -44,10 +44,10 @@ export function headerHeight(carousel: Carousel, slide: Slide) {
 }
 
 export function notesTop(carousel: Carousel) {
-  const { controls, date } = carousel.notes;
+  const { controls, date, dateOn } = carousel.notes;
   let top = NOTES.top;
   if (controls) top += NOTES.controlsSize + 20;
-  if (date || carousel.pageNumber) top += NOTES.dateRow;
+  if ((date && dateOn !== "none") || carousel.pageNumber) top += NOTES.dateRow;
   return top;
 }
 

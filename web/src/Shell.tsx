@@ -16,9 +16,9 @@ function useTheme() {
 export function Shell({ nav, actions, children, compact }: { nav?: ReactNode; actions?: ReactNode; children: ReactNode; compact?: boolean }) {
   const { theme, toggle } = useTheme();
   return (
-    <div className="min-h-dvh p-0 sm:p-3 lg:p-5">
-      <div className="min-h-dvh bg-frame sm:min-h-[calc(100dvh-1.5rem)] sm:rounded-[36px] sm:shadow-soft sm:ring-[6px] sm:ring-rim lg:min-h-[calc(100dvh-2.5rem)] lg:rounded-[44px] lg:ring-[8px]">
-        <header className="sticky top-0 z-20 flex items-center gap-2 sm:gap-3 rounded-t-[inherit] bg-frame/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl sm:px-6 sm:pt-5 lg:px-8">
+    <div className="min-h-dvh bg-frame">
+      <div className="min-h-dvh">
+        <header className="sticky top-0 z-20 flex items-center gap-2 sm:gap-3 bg-frame/85 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-xl sm:px-6 sm:pt-5 lg:px-8">
           <a href="/" className={`flex shrink-0 items-center gap-2.5 rounded-full pr-2 focus-visible:outline-2 focus-visible:outline-ink ${compact ? "max-sm:hidden" : ""}`} aria-label="G4 Carrossel, início">
             <Logo className="size-7 text-ink sm:size-8" />
             <span className="hidden text-[15px] font-semibold tracking-tight text-ink md:inline">Carrossel</span>

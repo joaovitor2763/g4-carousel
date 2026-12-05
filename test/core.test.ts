@@ -177,6 +177,17 @@ describe("review regressions", () => {
     expect(next.slides[0]!.image).toMatchObject({ src: PNG_1x1, fit: "cover", position: "above", rounded: false, caption: "Foto: Ana" });
   });
 
+  it("shows the notes date only on the first slide when asked", async () => {
+    const carousel = parseCarousel({ style: "notes", notes: { date: "5 de dezembro", dateOn: "first" }, slides: [{ text: "um" }, { text: "dois" }] });
+    const { slides } = await renderCarousel(carousel);
+    expect(slides[0]!.svg).not.toBe(slides[1]!.svg);
+    const hidden = await renderCarousel(applyOperation(carousel, { op: "settings", set: { notes: { dateOn: "none" } } }));
+    const all = await renderCarousel(applyOperation(carousel, { op: "settings", set: { notes: { dateOn: "all" } } }));
+    expect(all.slides[1]!.svg.length).toBeGreaterThan(slides[1]!.svg.length);
+    expect(hidden.carousel.notes.date).toBe("5 de dezembro");
+    expect(hidden.slides[0]!.svg.length).toBeLessThan(slides[0]!.svg.length);
+  });
+
   it("stores the feed caption through a settings operation", () => {
     const next = applyOperation(base(), { op: "settings", set: { caption: "Legenda com #hashtag" } });
     expect(next.caption).toBe("Legenda com #hashtag");

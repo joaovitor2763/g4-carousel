@@ -348,8 +348,11 @@ export function Notice({ tone = "warn", children }: { tone?: "warn" | "bad"; chi
 export function Logo({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" aria-hidden className={className}>
-      <path d="M16 2c1.2 7.4 6.6 12.8 14 14-7.4 1.2-12.8 6.6-14 14-1.2-7.4-6.6-12.8-14-14C9.4 14.8 14.8 9.4 16 2Z" fill="currentColor" />
-      <path d="M16 9.5c.7 3.4 3.1 5.8 6.5 6.5-3.4.7-5.8 3.1-6.5 6.5-.7-3.4-3.1-5.8-6.5-6.5 3.4-.7 5.8-3.1 6.5-6.5Z" fill="var(--color-accent)" />
+      <rect width="32" height="32" rx="9" fill="currentColor" />
+      <rect x="14" y="6.5" width="11.5" height="15" rx="2.6" fill="var(--color-frame)" opacity="0.35" />
+      <rect x="6.5" y="10.5" width="11.5" height="15" rx="2.6" fill="var(--color-accent)" />
+      <rect x="9" y="14" width="6.5" height="1.8" rx="0.9" fill="currentColor" />
+      <rect x="9" y="17.4" width="4" height="1.8" rx="0.9" fill="currentColor" />
     </svg>
   );
 }

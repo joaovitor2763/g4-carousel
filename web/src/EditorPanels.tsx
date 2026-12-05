@@ -78,6 +78,18 @@ export function NoteTab({ carousel, set }: PanelProps) {
   return (
     <Card title="Nota">
       <TextInput label="Data no topo" hint="opcional" value={notes.date} onChange={(date) => set({ notes: { ...notes, date } })} placeholder="4 de dezembro de 2026 às 7:12" maxLength={60} />
+      {notes.date.trim() && (
+        <Segmented
+          label="Mostrar a data"
+          value={notes.dateOn}
+          onChange={(dateOn) => set({ notes: { ...notes, dateOn } })}
+          options={[
+            { value: "all", label: "Todos" },
+            { value: "first", label: "Só no 1º" },
+            { value: "none", label: "Esconder" },
+          ]}
+        />
+      )}
       <div className="flex flex-col gap-2">
         <Toggle icon={<LayoutGrid />} label="Botões e barra de ferramentas" checked={notes.controls} onChange={(controls) => set({ notes: { ...notes, controls } })} />
         <Toggle icon={<Hash />} label="Número da página" checked={carousel.pageNumber} onChange={(pageNumber) => set({ pageNumber })} />

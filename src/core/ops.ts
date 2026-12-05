@@ -7,7 +7,7 @@ export const SettingsPatchSchema = z.object({
   theme: z.enum(["light", "dark"]).optional(),
   style: z.enum(["post", "notes"]).optional(),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-  notes: z.object({ date: z.string().max(60), controls: z.boolean() }).partial().optional(),
+  notes: z.object({ date: z.string().max(60), dateOn: z.enum(["all", "first", "none"]), controls: z.boolean() }).partial().optional(),
   profile: z
     .object({
       name: z.string().min(1).max(60),

@@ -5,7 +5,6 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --color-canvas: #dcdcd8;
   --color-frame: #f3f3f1;
   --color-rim: #ffffff;
   --color-card: #ffffff;
@@ -29,7 +28,6 @@
 }
 
 [data-theme="dark"] {
-  --color-canvas: #050505;
   --color-frame: #121212;
   --color-rim: #1d1d1d;
   --color-card: #1c1c1c;
@@ -96,7 +94,7 @@
 }
 
 html {
-  background: var(--color-canvas);
+  background: var(--color-frame);
   -webkit-font-smoothing: antialiased;
   font-feature-settings: "cv11", "ss01";
 }

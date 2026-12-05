@@ -64,6 +64,7 @@ Um carrossel é um JSON. O schema completo sai em `carousel schema`, `GET /api/s
 | `accent`                      | `#rrggbb`: destaque, número da seção, marcador | `#FFD60A` |
 | `caption`                     | legenda do post no feed; não entra nos slides | `""`     |
 | `notes.date`                  | texto da data no topo (só `notes`)         | `""`        |
+| `notes.dateOn`                | onde a data aparece: `all`, `first`, `none` | `"all"`     |
 | `notes.controls`              | botões do topo e barra de ferramentas      | `true`      |
 | `header.*`                    | mostra ou esconde foto, nome, @ e selo     | tudo `true` |
 | `slides[].text`               | marcação abaixo                            | `""`        |

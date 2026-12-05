@@ -159,6 +159,20 @@ export function CarouselEditor({ id }: { id: string }) {
     setDirection(delta);
     setSelected(to);
   };
+  const reorder = (from: number, to: number) => {
+    const selectedId = slide.id;
+    update((c) => {
+      const slides = [...c.slides];
+      const [moved] = slides.splice(from, 1);
+      slides.splice(to, 0, moved!);
+      return { ...c, slides };
+    });
+    const order = [...carousel.slides];
+    const [moved] = order.splice(from, 1);
+    order.splice(to, 0, moved!);
+    setDirection(0);
+    setSelected(order.findIndex((s) => s.id === selectedId));
+  };
   actions.current = { select, duplicate, add: addSlide };
 
   const download = async (kind: "zip" | "pdf", format: Carousel["format"]) => {
@@ -240,7 +254,7 @@ export function CarouselEditor({ id }: { id: string }) {
         <div className="flex min-w-0 flex-col gap-3">
           {saveError && <Notice tone="bad">A última mudança não foi salva. {saveError}</Notice>}
           {view === "edit" ? (
-            <Stage carousel={carousel} index={index} direction={direction} onSelect={select} onAdd={addSlide} warned={warned} corner={viewSwitch} />
+            <Stage carousel={carousel} index={index} direction={direction} onSelect={select} onAdd={addSlide} onReorder={reorder} warned={warned} corner={viewSwitch} />
           ) : (
             <div className="relative flex flex-col overflow-hidden rounded-[32px] bg-chip max-lg:min-h-[640px] lg:sticky lg:top-[92px] lg:h-[calc(100dvh-124px)]" style={{ viewTransitionName: "stage" }}>
               <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">

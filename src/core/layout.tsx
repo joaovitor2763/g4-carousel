@@ -226,9 +226,9 @@ function NotesSlide({ carousel, slide, index, assets }: SlideProps) {
           </div>
         </>
       )}
-      {(notes.date || carousel.pageNumber) && (
+      {((notes.date && notes.dateOn !== "none") || carousel.pageNumber) && (
         <div style={{ display: "flex", position: "absolute", left: NOTES.paddingX, right: NOTES.paddingX, top: dateTop, height: NOTES.dateRow, alignItems: "center", justifyContent: "center", fontSize: 31, color: palette.muted }}>
-          <span>{notes.date}</span>
+          <span>{notes.dateOn === "all" || (notes.dateOn === "first" && index === 0) ? notes.date : ""}</span>
           {carousel.pageNumber && <span style={{ position: "absolute", right: 0 }}>{`${index + 1}/${carousel.slides.length}`}</span>}
         </div>
       )}

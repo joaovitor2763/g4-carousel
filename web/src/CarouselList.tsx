@@ -15,7 +15,7 @@ const NEW_NOTE: CarouselInput = {
   format: "tall",
   theme: "dark",
   pageNumber: true,
-  notes: { date: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }), controls: true },
+  notes: { date: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }), dateOn: "first", controls: true },
   slides: [{ align: "top", text: "# Um título que promete um ==passo a passo==\nUma linha que explica o contexto.\n\n## 01 Primeira parte\n### Uma ideia por bloco\n- Um fato com número.\n- Outro fato com número." }],
 };
 
@@ -178,6 +178,53 @@ function CarouselCard({ item, order, onDuplicate, onDelete }: { item: Summary; o
   );
 }
 
+function NewCard({ onCreate, creating, empty, order }: { onCreate: (template: CarouselInput) => void; creating: boolean; empty: boolean; order: number }) {
+  const [open, setOpen] = useState(false);
+  const bar = "rounded-full bg-chip-hover";
+  const option = "flex w-full items-center gap-2.5 rounded-full bg-card px-3 py-2 text-left text-[13px] font-medium text-ink shadow-soft transition-transform duration-150 hover:scale-[1.03] active:scale-[0.97] disabled:opacity-50";
+  return (
+    <div className="animate-rise flex flex-col rounded-[28px] border-2 border-dashed border-chip-hover p-1.5 sm:p-2" style={{ animationDelay: `${Math.min(order + 1, 8) * 40}ms` }}>
+      <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-[22px] bg-chip/60 p-4">
+        <div aria-hidden className={cx("flex aspect-[4/5] w-[62%] flex-col gap-2 rounded-[8px] bg-card/70 p-[8%] transition duration-300 ease-[var(--ease-out)]", open && "scale-95 opacity-40 blur-[2px]")}>
+          <div className="flex items-center gap-1.5">
+            <span className="size-4 rounded-full bg-chip-hover" />
+            <span className={`h-1.5 w-1/3 ${bar}`} />
+          </div>
+          <span className={`mt-2 h-2 w-[85%] ${bar}`} />
+          <span className={`h-2 w-[65%] ${bar}`} />
+          <span className={`h-2 w-[45%] ${bar}`} />
+        </div>
+        {open ? (
+          <div className="animate-pop absolute inset-x-4 top-1/2 flex -translate-y-1/2 flex-col gap-2" role="group" aria-label="Escolha o estilo">
+            <button type="button" disabled={creating} onClick={() => onCreate(NEW_POST)} className={option}>
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-ink text-frame"><Plus className="size-3.5" /></span>Post com perfil
+            </button>
+            <button type="button" disabled={creating} onClick={() => onCreate(NEW_NOTE)} className={option}>
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-[#121212]"><NotebookPen className="size-3.5" /></span>Nota de celular
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-[14px] font-medium text-frame shadow-float transition-transform duration-150 hover:scale-105 active:scale-95"
+          >
+            <Plus className="size-4" /> Novo
+          </button>
+        )}
+      </div>
+      <div className="flex flex-col gap-0.5 px-2 pt-3 pb-1.5">
+        <span className="truncate text-[14px] font-medium tracking-tight text-soft sm:text-[15px]">{empty ? "Nenhum carrossel ainda" : "Novo carrossel"}</span>
+        {open ? (
+          <button type="button" onClick={() => setOpen(false)} className="self-start text-[12px] text-soft underline-offset-2 hover:text-ink hover:underline">Cancelar</button>
+        ) : (
+          <span className="truncate text-[12px] text-soft">Post ou nota</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function CarouselList() {
   const [items, setItems] = useState<Summary[] | undefined>();
   const [failed, setFailed] = useState(false);
@@ -279,13 +326,11 @@ export function CarouselList() {
             </div>
           ) : !items ? (
             [0, 1, 2].map((n) => <div key={n} className="aspect-[4/5.4] animate-pulse rounded-[28px] bg-card/60" />)
-          ) : items.length === 0 ? (
-            <div className="animate-rise col-span-full flex flex-col justify-center gap-2 rounded-[28px] border-2 border-dashed border-chip-hover p-6 min-[560px]:col-span-1">
-              <p className="text-[17px] font-medium tracking-tight text-ink">Nenhum carrossel ainda</p>
-              <p className="text-sm text-soft">Crie o primeiro ao lado. Ele aparece aqui, com a capa, assim que você começar.</p>
-            </div>
           ) : (
-            items.map((item, order) => <CarouselCard key={item.id} item={item} order={order} onDuplicate={() => void duplicate(item)} onDelete={() => remove(item)} />)
+            <>
+              {items.map((item, order) => <CarouselCard key={item.id} item={item} order={order} onDuplicate={() => void duplicate(item)} onDelete={() => remove(item)} />)}
+              <NewCard onCreate={create} creating={creating} empty={items.length === 0} order={items.length} />
+            </>
           )}
         </div>
       </div>
