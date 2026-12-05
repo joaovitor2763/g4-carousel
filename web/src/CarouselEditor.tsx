@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Download, Plus } from "lucide-react";
 import {
   ActionMenu,
+  ColorPicker,
   Field,
   Badge,
   Button,
@@ -23,6 +24,8 @@ import { ImagePicker } from "./ImagePicker";
 import { SlideFields } from "./SlideFields";
 import { SlidePreview } from "./SlidePreview";
 import { useCarousel, type SaveState } from "./useCarousel";
+
+const ACCENTS = ["#FFD60A", "#FF9F0A", "#30D158", "#0A84FF", "#BF5AF2", "#FF375F"];
 
 const SAVE_LABEL: Record<SaveState, string> = { idle: "", saving: "Salvando…", saved: "Salvo", error: "Não salvou" };
 
@@ -109,23 +112,35 @@ export function CarouselEditor({ id }: { id: string }) {
       )}
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(320px,400px)_1fr]">
         <div className="flex min-w-0 flex-col gap-6">
-          <Section title="Post">
+          <Section title="Carrossel">
             <div className="flex flex-col gap-4">
               <TextField label="Nome do carrossel" value={carousel.title} onChange={(title) => set({ title })} />
+              <Field label="Estilo">
+                <SegmentedControl
+                  label="Estilo"
+                  value={carousel.style}
+                  onChange={(style) => set({ style })}
+                  options={[
+                    { value: "post", label: "Post com perfil" },
+                    { value: "notes", label: "Nota de celular" },
+                  ]}
+                />
+              </Field>
               <Field label="Formato">
                 <SegmentedControl
                   label="Formato"
                   value={carousel.format}
                   onChange={(format) => set({ format })}
                   options={[
-                    { value: "portrait", label: "4:5 · 1080×1350" },
-                    { value: "square", label: "1:1 · 1080×1080" },
+                    { value: "portrait", label: "4:5" },
+                    { value: "tall", label: "3:4" },
+                    { value: "square", label: "1:1" },
                   ]}
                 />
               </Field>
-              <Field label="Tema do post">
+              <Field label="Tema do slide">
                 <SegmentedControl
-                  label="Tema do post"
+                  label="Tema do slide"
                   value={carousel.theme}
                   onChange={(theme) => set({ theme })}
                   options={[
@@ -134,25 +149,40 @@ export function CarouselEditor({ id }: { id: string }) {
                   ]}
                 />
               </Field>
+              <ColorPicker label="Cor de destaque" value={carousel.accent} onChange={(accent) => set({ accent: accent.toUpperCase() })} swatches={ACCENTS} hint="Usada em ==destaque== e no número das seções" />
             </div>
           </Section>
-          <Section title="Perfil">
-            <div className="flex flex-col gap-4">
-              <TextField label="Nome" value={carousel.profile.name} onChange={(name) => set({ profile: { ...carousel.profile, name } })} />
-              <TextField label="Usuário" prefix="@" value={carousel.profile.handle} onChange={(handle) => set({ profile: { ...carousel.profile, handle: handle.replace(/^@/, "") } })} />
-              <ImagePicker label="Foto do perfil" round value={carousel.profile.avatar} onChange={(avatar) => set({ profile: { ...carousel.profile, avatar } })} />
-              <Switch label="Conta verificada" checked={carousel.profile.verified} onCheckedChange={(verified) => set({ profile: { ...carousel.profile, verified } })} />
-            </div>
-          </Section>
-          <Section title="O que aparece">
-            <div className="flex flex-col gap-3">
-              <Switch label="Foto" checked={carousel.header.avatar} onCheckedChange={(avatar) => set({ header: { ...carousel.header, avatar } })} />
-              <Switch label="Nome" checked={carousel.header.name} onCheckedChange={(name) => set({ header: { ...carousel.header, name } })} />
-              <Switch label="Usuário" checked={carousel.header.handle} onCheckedChange={(handle) => set({ header: { ...carousel.header, handle } })} />
-              <Switch label="Selo de verificado" checked={carousel.header.verified} onCheckedChange={(verified) => set({ header: { ...carousel.header, verified } })} />
-              <Switch label="Número da página (1/6)" checked={carousel.pageNumber} onCheckedChange={(pageNumber) => set({ pageNumber })} />
-            </div>
-          </Section>
+          {carousel.style === "notes" ? (
+            <Section title="Nota">
+              <div className="flex flex-col gap-4">
+                <TextField label="Data" optional value={carousel.notes.date} onChange={(date) => set({ notes: { ...carousel.notes, date } })} placeholder="4 de dezembro de 2026 às 7:12" />
+                <Switch label="Barra de status" checked={carousel.notes.statusBar} onCheckedChange={(statusBar) => set({ notes: { ...carousel.notes, statusBar } })} />
+                {carousel.notes.statusBar && <TextField label="Hora" value={carousel.notes.time} onChange={(time) => set({ notes: { ...carousel.notes, time } })} maxLength={8} />}
+                <Switch label="Botões e barra de ferramentas" checked={carousel.notes.controls} onCheckedChange={(controls) => set({ notes: { ...carousel.notes, controls } })} />
+                <Switch label="Número da página (1/4)" checked={carousel.pageNumber} onCheckedChange={(pageNumber) => set({ pageNumber })} />
+              </div>
+            </Section>
+          ) : (
+            <>
+            <Section title="Perfil">
+              <div className="flex flex-col gap-4">
+                <TextField label="Nome" value={carousel.profile.name} onChange={(name) => set({ profile: { ...carousel.profile, name } })} />
+                <TextField label="Usuário" prefix="@" value={carousel.profile.handle} onChange={(handle) => set({ profile: { ...carousel.profile, handle: handle.replace(/^@/, "") } })} />
+                <ImagePicker label="Foto do perfil" round value={carousel.profile.avatar} onChange={(avatar) => set({ profile: { ...carousel.profile, avatar } })} />
+                <Switch label="Conta verificada" checked={carousel.profile.verified} onCheckedChange={(verified) => set({ profile: { ...carousel.profile, verified } })} />
+              </div>
+            </Section>
+            <Section title="O que aparece">
+              <div className="flex flex-col gap-3">
+                <Switch label="Foto" checked={carousel.header.avatar} onCheckedChange={(avatar) => set({ header: { ...carousel.header, avatar } })} />
+                <Switch label="Nome" checked={carousel.header.name} onCheckedChange={(name) => set({ header: { ...carousel.header, name } })} />
+                <Switch label="Usuário" checked={carousel.header.handle} onCheckedChange={(handle) => set({ header: { ...carousel.header, handle } })} />
+                <Switch label="Selo de verificado" checked={carousel.header.verified} onCheckedChange={(verified) => set({ header: { ...carousel.header, verified } })} />
+                <Switch label="Número da página (1/6)" checked={carousel.pageNumber} onCheckedChange={(pageNumber) => set({ pageNumber })} />
+              </div>
+            </Section>
+            </>
+          )}
           <Section
             title="Slides"
             action={
@@ -184,7 +214,7 @@ export function CarouselEditor({ id }: { id: string }) {
               )}
             />
           </Section>
-          <SlideFields slide={slide} position={index + 1} total={carousel.slides.length} onChange={setSlide} onDuplicate={duplicate} onRemove={remove} />
+          <SlideFields style={carousel.style} slide={slide} position={index + 1} total={carousel.slides.length} onChange={setSlide} onDuplicate={duplicate} onRemove={remove} />
         </div>
         <div className="order-first flex min-w-0 flex-col gap-4 lg:order-none lg:sticky lg:top-4 lg:self-start">
           {slideWarnings.map((w) => (

@@ -57,10 +57,10 @@ describe("HTTP API", () => {
   });
 
   it("answers invalid input with the issues", async () => {
-    const response = await app.request("/api/carousels", json("POST", { slides: [] }));
+    const response = await app.request("/api/carousels", json("POST", { style: "story", slides: [] }));
     expect(response.status).toBe(400);
     const body = (await response.json()) as { issues: string[] };
-    expect(body.issues.some((issue) => issue.startsWith("profile"))).toBe(true);
+    expect(body.issues.map((issue) => issue.split(":")[0])).toEqual(["style", "slides"]);
   });
 
   it("refuses local file paths over HTTP", async () => {

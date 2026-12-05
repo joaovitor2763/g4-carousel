@@ -5,6 +5,16 @@ import type { Summary } from "../../src/store/files.ts";
 import { api } from "./api";
 import { navigate } from "./router";
 
+const NEW_NOTE = {
+  title: "Nova nota",
+  style: "notes" as const,
+  format: "tall" as const,
+  theme: "dark" as const,
+  pageNumber: true,
+  notes: { date: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }), time: "9:41", statusBar: true, controls: true },
+  slides: [{ align: "top" as const, text: "# Um título que promete um ==passo a passo==\nUma linha que explica o contexto.\n\n## 01 Primeira parte\n### Uma ideia por bloco\n- Um fato com número.\n- Outro fato com número." }],
+};
+
 const NEW_CAROUSEL = {
   title: "Novo carrossel",
   profile: { name: "Seu nome", handle: "seuusuario", verified: true },
@@ -22,10 +32,10 @@ export function CarouselList() {
   };
   useEffect(load, []);
 
-  const create = async () => {
+  const create = async (template: typeof NEW_CAROUSEL | typeof NEW_NOTE = NEW_CAROUSEL) => {
     setCreating(true);
     try {
-      const { carousel } = await api.create(NEW_CAROUSEL);
+      const { carousel } = await api.create(template);
       navigate(`/c/${carousel.id}`);
     } catch (error) {
       notify(error instanceof Error ? error.message : "Não consegui criar o carrossel", undefined, "bad");
@@ -41,8 +51,11 @@ export function CarouselList() {
         actions={
           <div className="flex items-center gap-2">
             <ThemeToggle compact />
-            <Button onClick={create} disabled={creating}>
-              <Plus /> Criar carrossel
+            <Button variant="ghost" onClick={() => create(NEW_NOTE)} disabled={creating}>
+              Criar nota
+            </Button>
+            <Button onClick={() => create()} disabled={creating}>
+              <Plus /> Criar post
             </Button>
           </div>
         }
@@ -53,7 +66,7 @@ export function CarouselList() {
         ) : !items ? (
           <ListSkeleton label="Carregando carrosséis" rows={3} />
         ) : items.length === 0 ? (
-          <Empty title="Nenhum carrossel ainda" hint="Crie aqui ou peça a um agente pela API, CLI ou MCP." action={<Button onClick={create}>Criar carrossel</Button>} />
+          <Empty title="Nenhum carrossel ainda" hint="Crie aqui ou peça a um agente pela API, CLI ou MCP." action={<Button onClick={() => create()}>Criar post</Button>} />
         ) : (
           items.map((item) => (
             <Card key={item.id} href={`/c/${item.id}`} padding="md">
@@ -61,11 +74,11 @@ export function CarouselList() {
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="truncate text-value font-semibold text-ink">{item.title}</span>
                   <span className="text-caption text-muted">
-                    {item.slides} {item.slides === 1 ? "slide" : "slides"} · {item.format === "portrait" ? "4:5" : "1:1"}
+                    {item.slides} {item.slides === 1 ? "slide" : "slides"} · {{ portrait: "4:5", tall: "3:4", square: "1:1" }[item.format]}
                     {item.updatedAt ? ` · editado ${formatRelative(item.updatedAt)}` : ""}
                   </span>
                 </div>
-                <Badge>{item.theme === "dark" ? "Escuro" : "Claro"}</Badge>
+                <Badge>{item.style === "notes" ? "Nota" : "Post"}</Badge>
               </div>
             </Card>
           ))

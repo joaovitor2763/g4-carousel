@@ -5,16 +5,17 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import JSZip from "jszip";
 import { z } from "zod";
 import { OperationSchema } from "../core/ops.ts";
-import { CarouselSchema, carouselJsonSchema, CarouselError, EXAMPLE } from "../core/schema.ts";
+import { FORMAT_NAMES, CarouselSchema, carouselJsonSchema, CarouselError, EXAMPLE, NOTES_EXAMPLE } from "../core/schema.ts";
 import { createService } from "../service.ts";
 import { createStore } from "../store/files.ts";
 
 const service = createService(createStore());
 const server = new McpServer({ name: "g4-carousel", version: "0.1.0" });
 
-const GUIDE = `Carrossel no estilo de post (cabeçalho de perfil + texto + imagem opcional), 1080×1350 (portrait, 4:5) ou 1080×1080 (square).
+const GUIDE = `Dois estilos: post (cabeçalho de perfil + texto + imagem opcional, estilo tweet) e notes (nota de celular: barra de status, data, título com ==destaque==, seções numeradas e itens).
+Formatos: portrait 1080×1350 (4:5), tall 1080×1440 (3:4, o mais comum em notes), square 1080×1080.
 Fluxo: carousel_create → carousel_inspect (confira fits) → carousel_edit para ajustar → carousel_preview para ver um slide → carousel_render para exportar.
-Texto: **negrito**; linha em branco separa parágrafos; quebra simples mantém a linha. Uma ideia por slide. Capa curta (até ~12 palavras, textSize xl).
+Texto: **negrito**, ==destaque==, # título, ## 01 seção, ### subtítulo, - item; linha em branco separa parágrafos. Post: uma ideia por slide, capa curta (textSize xl). Notes: o tamanho automático é o mesmo em todos os slides.
 Imagens: URL https, data URI ou caminho de arquivo local.`;
 
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
@@ -31,7 +32,7 @@ async function guarded<T>(work: () => Promise<T>) {
 server.registerTool(
   "carousel_schema",
   { title: "Formato do carrossel", description: `${GUIDE}\nDevolve o JSON Schema do carrossel, das operações de edição e um exemplo.`, annotations: { readOnlyHint: true } },
-  async () => text({ guide: GUIDE, carousel: carouselJsonSchema(), operation: z.toJSONSchema(OperationSchema, { io: "input" }), example: EXAMPLE }),
+  async () => text({ guide: GUIDE, carousel: carouselJsonSchema(), operation: z.toJSONSchema(OperationSchema, { io: "input" }), examples: { post: EXAMPLE, notes: NOTES_EXAMPLE } }),
 );
 
 server.registerTool(
@@ -82,7 +83,7 @@ server.registerTool(
   {
     title: "Editar carrossel",
     description:
-      "Aplica operações em ordem, numa só gravação: settings (title, format, theme, profile, header, pageNumber), updateSlide (por id), addSlide, removeSlide, moveSlide, duplicateSlide. Se uma falhar, nada é salvo.",
+      "Aplica operações em ordem, numa só gravação: settings (title, style, format, theme, accent, notes, profile, header, pageNumber), updateSlide (por id), addSlide, removeSlide, moveSlide, duplicateSlide. Se uma falhar, nada é salvo.",
     inputSchema: { id: z.string(), ops: z.array(OperationSchema).min(1) },
   },
   async ({ id, ops }) =>
@@ -103,7 +104,7 @@ server.registerTool(
   {
     title: "Ver slide",
     description: "Devolve a imagem PNG de um slide para você conferir o resultado.",
-    inputSchema: { id: z.string(), slide: z.number().int().min(1).describe("posição, de 1"), format: z.enum(["portrait", "square"]).optional() },
+    inputSchema: { id: z.string(), slide: z.number().int().min(1).describe("posição, de 1"), format: z.enum(FORMAT_NAMES).optional() },
     annotations: { readOnlyHint: true },
   },
   async ({ id, slide, format }) =>
@@ -121,7 +122,7 @@ server.registerTool(
     inputSchema: {
       id: z.string(),
       kind: z.enum(["png", "zip", "pdf"]).default("png"),
-      format: z.enum(["portrait", "square"]).optional().describe("Sem format, usa o do carrossel"),
+      format: z.enum(FORMAT_NAMES).optional().describe("Sem format, usa o do carrossel"),
       outDir: z.string().optional().describe("Pasta de saída; padrão ./out/<id>"),
     },
   },

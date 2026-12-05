@@ -1,5 +1,5 @@
 import { FORMATS, type Carousel, type Slide } from "./schema.ts";
-import { lineTokens, parseText } from "./text.ts";
+import { lineTokens, parseBlocks, typography } from "./text.ts";
 
 export const LAYOUT = {
   padding: 88,
@@ -9,49 +9,88 @@ export const LAYOUT = {
   handleSize: 38,
   imageGap: 48,
   captionSize: 24,
-  paragraphGap: 0.9,
-  lineHeight: 1.28,
   pageNumberSpace: 56,
+} as const;
+
+export const NOTES = {
+  paddingX: 66,
+  statusBar: 124,
+  topNoStatus: 56,
+  controlsTop: 150,
+  controlsSize: 104,
+  dateRow: 76,
+  bottomControls: 236,
+  bottomPadding: 72,
 } as const;
 
 export type Measure = (text: string, fontSize: number, bold: boolean) => number;
 
-const LADDER: readonly number[] = [96, 84, 72, 64, 56, 50, 44, 40, 36, 32];
-const FIXED: Record<Exclude<Slide["textSize"], "auto">, number> = { sm: 36, md: 44, lg: 56, xl: 84 };
+const LADDERS = {
+  post: [96, 84, 72, 64, 56, 50, 44, 40, 36, 32],
+  notes: [44, 40, 37, 34, 32, 30, 28, 26, 24, 22],
+} as const;
+const FIXED = {
+  post: { sm: 36, md: 44, lg: 56, xl: 84 },
+  notes: { sm: 26, md: 30, lg: 36, xl: 44 },
+} as const;
 
 export type SlideFit = { fontSize: number; imageWidth: number; imageHeight: number; overflow: boolean; lines: number; textHeight: number; available: number };
+export type ContentBox = { left: number; top: number; width: number; height: number };
 
 export function headerHeight(carousel: Carousel, slide: Slide) {
-  if (!slide.showHeader) return 0;
+  if (carousel.style !== "post" || !slide.showHeader) return 0;
   const h = carousel.header;
   const textRows = (h.name ? LAYOUT.nameSize * 1.2 : 0) + (h.handle && carousel.profile.handle ? LAYOUT.handleSize * 1.25 : 0);
   const height = Math.max(h.avatar ? LAYOUT.avatar : 0, textRows);
   return height > 0 ? height + LAYOUT.headerGap : 0;
 }
 
-export function countLines(text: string, fontSize: number, width: number, measure: Measure) {
-  const paragraphs = parseText(text);
-  let lines = 0;
-  for (const paragraph of paragraphs) {
-    for (const line of paragraph) {
-      let used = 0;
-      let rows = 1;
-      for (const token of lineTokens(line)) {
-        const w = measure(token.text, fontSize, token.bold);
-        if (used > 0 && used + w > width) {
-          rows += 1;
-          used = w;
-        } else used += w;
-      }
-      lines += rows;
-    }
-  }
-  return { lines, paragraphs: paragraphs.length };
+export function notesTop(carousel: Carousel) {
+  const { statusBar, controls, date } = carousel.notes;
+  let top = statusBar ? NOTES.statusBar : NOTES.topNoStatus;
+  if (controls) top = Math.max(top, NOTES.controlsTop) + NOTES.controlsSize + 20;
+  if (date || carousel.pageNumber) top += NOTES.dateRow;
+  return top;
 }
 
-function heightFor(text: string, fontSize: number, width: number, measure: Measure) {
-  const { lines, paragraphs } = countLines(text, fontSize, width, measure);
-  return { lines, height: lines * fontSize * LAYOUT.lineHeight + Math.max(0, paragraphs - 1) * fontSize * LAYOUT.paragraphGap };
+export function contentBox(carousel: Carousel): ContentBox {
+  const { width, height } = FORMATS[carousel.format];
+  if (carousel.style === "notes") {
+    const top = notesTop(carousel) + 12;
+    const bottom = carousel.notes.controls ? NOTES.bottomControls : NOTES.bottomPadding;
+    return { left: NOTES.paddingX, top, width: width - NOTES.paddingX * 2, height: height - top - bottom };
+  }
+  const bottom = carousel.pageNumber ? LAYOUT.pageNumberSpace : 0;
+  return { left: LAYOUT.padding, top: LAYOUT.padding, width: width - LAYOUT.padding * 2, height: height - LAYOUT.padding * 2 - bottom };
+}
+
+function wrapRows(tokens: ReturnType<typeof lineTokens>, size: number, width: number, measure: Measure) {
+  let used = 0;
+  let rows = 1;
+  for (const token of tokens) {
+    const w = measure(token.text, size, token.bold);
+    if (used > 0 && used + w > width) {
+      rows += 1;
+      used = w;
+    } else used += w;
+  }
+  return rows;
+}
+
+export function measureText(text: string, base: number, width: number, measure: Measure, style: Carousel["style"]) {
+  const blocks = parseBlocks(text);
+  let lines = 0;
+  let height = 0;
+  blocks.forEach((block, i) => {
+    const type = typography(block, blocks[i - 1], base, style);
+    height += type.gap;
+    for (const line of block.lines) {
+      const rows = wrapRows(lineTokens(line), type.size, width - type.indent, measure);
+      lines += rows;
+      height += rows * type.size * type.lineHeight;
+    }
+  });
+  return { lines, height };
 }
 
 export type FitEnv = { measure: Measure; ratio?: (src: string) => number | undefined };
@@ -60,27 +99,44 @@ const DEFAULT_RATIO = 16 / 9;
 const MIN_IMAGE_SHARE = 0.3;
 const PREFERRED_IMAGE_SHARE = 0.42;
 
-function fitText(text: string, sizes: readonly number[], width: number, budget: number, measure: Measure) {
-  let last = { fontSize: sizes[0]!, lines: 0, height: 0 };
-  for (const fontSize of sizes) {
-    const { lines, height } = heightFor(text, fontSize, width, measure);
-    last = { fontSize, lines, height };
-    if (height <= budget) break;
+const uniformCache = new WeakMap<Carousel, number>();
+
+function uniformSize(carousel: Carousel, env: FitEnv | Measure) {
+  let size = uniformCache.get(carousel);
+  if (size === undefined) {
+    const auto = carousel.slides.filter((s) => s.textSize === "auto" && s.text.trim());
+    size = Math.min(...auto.map((s) => fitSlideAlone(carousel, s, env).fontSize), Infinity);
+    uniformCache.set(carousel, size);
   }
-  return last;
+  return size;
 }
 
 export function fitSlide(carousel: Carousel, slide: Slide, env: FitEnv | Measure): SlideFit {
+  if (carousel.style !== "notes" || slide.textSize !== "auto") return fitSlideAlone(carousel, slide, env);
+  const shared = uniformSize(carousel, env);
+  return fitSlideAlone(carousel, slide, env, LADDERS.notes.filter((size) => size <= shared));
+}
+
+function fitSlideAlone(carousel: Carousel, slide: Slide, env: FitEnv | Measure, ladder?: readonly number[]): SlideFit {
   const { measure, ratio } = typeof env === "function" ? { measure: env, ratio: undefined } : env;
-  const { width, height } = FORMATS[carousel.format];
-  const contentWidth = width - LAYOUT.padding * 2;
-  const bottom = carousel.pageNumber ? LAYOUT.pageNumberSpace : 0;
-  const available = height - LAYOUT.padding * 2 - bottom - headerHeight(carousel, slide);
+  const box = contentBox(carousel);
+  const contentWidth = box.width;
+  const available = box.height - headerHeight(carousel, slide);
   const hasText = slide.text.trim().length > 0;
-  const sizes = slide.textSize === "auto" ? LADDER : [FIXED[slide.textSize]];
+  const heightFor = (text: string, size: number, width: number, m: Measure) => measureText(text, size, width, m, carousel.style);
+  const fitText = (text: string, list: readonly number[], width: number, budget: number, m: Measure) => {
+    let last = { fontSize: list[0]!, lines: 0, height: 0 };
+    for (const fontSize of list) {
+      const { lines, height } = heightFor(text, fontSize, width, m);
+      last = { fontSize, lines, height };
+      if (height <= budget) break;
+    }
+    return last;
+  };
+  const sizes: readonly number[] = ladder?.length ? ladder : slide.textSize === "auto" ? LADDERS[carousel.style] : [FIXED[carousel.style][slide.textSize]];
 
   if (!slide.image) {
-    if (!hasText) return { fontSize: FIXED.md, imageWidth: 0, imageHeight: 0, overflow: false, lines: 0, textHeight: 0, available };
+    if (!hasText) return { fontSize: FIXED[carousel.style].md, imageWidth: 0, imageHeight: 0, overflow: false, lines: 0, textHeight: 0, available };
     const text = fitText(slide.text, sizes, contentWidth, available, measure);
     return { fontSize: text.fontSize, imageWidth: 0, imageHeight: 0, overflow: text.height > available, lines: text.lines, textHeight: text.height, available };
   }
@@ -93,7 +149,7 @@ export function fitSlide(carousel: Carousel, slide: Slide, env: FitEnv | Measure
 
   if (!hasText) {
     const imageHeight = Math.round(slide.image.fit === "cover" ? available - caption : natural);
-    return { fontSize: FIXED.md, imageWidth: imageWidth(slide, imageHeight, imageRatio, contentWidth), imageHeight, overflow: false, lines: 0, textHeight: 0, available: 0 };
+    return { fontSize: FIXED[carousel.style].md, imageWidth: imageWidth(slide, imageHeight, imageRatio, contentWidth), imageHeight, overflow: false, lines: 0, textHeight: 0, available: 0 };
   }
 
   const room = available - caption - gap;
@@ -139,8 +195,12 @@ export function lintCarousel(carousel: Carousel, env: FitEnv | Measure): Warning
     }
     if (!slide.text.trim() && !slide.image) warnings.push({ ...at, message: "Slide vazio: sem texto e sem imagem." });
     if ((slide.text.match(/\*\*/g)?.length ?? 0) % 2 === 1) warnings.push({ ...at, message: "Há um ** sem par: o negrito não fecha." });
+    if ((slide.text.match(/==/g)?.length ?? 0) % 2 === 1) warnings.push({ ...at, message: "Há um == sem par: o destaque não fecha." });
   });
-  if (carousel.header.avatar && !carousel.profile.avatar) {
+  if (carousel.style === "post" && !carousel.profile.name.trim()) {
+    warnings.push({ slide: 0, slideId: "", message: "O estilo post precisa do nome do perfil (profile.name)." });
+  }
+  if (carousel.style === "post" && carousel.header.avatar && !carousel.profile.avatar) {
     warnings.push({ slide: 0, slideId: "", message: "O cabeçalho mostra avatar, mas o perfil não tem foto: o slide usa as iniciais." });
   }
   return warnings;

@@ -42,7 +42,8 @@ export async function renderCarousel(input: unknown, options: ResolveOptions & {
 }
 
 export function slideFileName(carousel: Carousel, index: number) {
-  return `${String(index + 1).padStart(2, "0")}-${carousel.format === "portrait" ? "1080x1350" : "1080x1080"}.png`;
+  const { width, height } = FORMATS[carousel.format];
+  return `${String(index + 1).padStart(2, "0")}-${width}x${height}.png`;
 }
 
 export async function toZip(rendered: Rendered) {

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { fitSlide, LAYOUT, type FitEnv } from "./fit.ts";
+import { contentBox, fitSlide, LAYOUT, NOTES, type FitEnv } from "./fit.ts";
 import { FORMATS, type Carousel, type Slide } from "./schema.ts";
-import { lineTokens, parseText } from "./text.ts";
+import { lineTokens, parseBlocks, typography } from "./text.ts";
 
 export const PALETTES = {
   light: { background: "#FFFFFF", text: "#0F1419", muted: "#536471", avatar: "#E6E9EC", caption: "#8B98A5" },
@@ -72,51 +72,78 @@ function Header({ carousel, avatar }: { carousel: Carousel; avatar?: string }) {
   );
 }
 
-function Body({ text, fontSize, color }: { text: string; fontSize: number; color: string }) {
-  const paragraphs = parseText(text);
+function withAlpha(hex: string, alpha: number) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+}
+
+type BodyColors = { text: string; accent: string; highlightText?: string; highlightBackground: string };
+
+function Body({ text, base, colors, style }: { text: string; base: number; colors: BodyColors; style: Carousel["style"] }) {
+  const blocks = parseBlocks(text);
   return (
-    <div style={{ display: "flex", flexDirection: "column", width: "100%", color, fontSize, lineHeight: LAYOUT.lineHeight, letterSpacing: -0.2 }}>
-      {paragraphs.map((paragraph, p) => (
-        <div key={p} style={{ display: "flex", flexDirection: "column", width: "100%", marginTop: p === 0 ? 0 : fontSize * LAYOUT.paragraphGap }}>
-          {paragraph.map((line, l) => (
-            <div key={l} style={{ display: "flex", flexWrap: "wrap", width: "100%" }}>
-              {line.length === 0 ? (
-                <span> </span>
-              ) : (
-                lineTokens(line).map((token, t) => (
-                  <span key={t} style={{ fontWeight: token.bold ? 700 : 400, whiteSpace: "pre" }}>
-                    {token.text}
-                  </span>
-                ))
-              )}
-            </div>
-          ))}
-        </div>
-      ))}
+    <div style={{ display: "flex", flexDirection: "column", width: "100%", color: colors.text, letterSpacing: -0.2 }}>
+      {blocks.map((block, b) => {
+        const type = typography(block, blocks[b - 1], base, style);
+        const lines = block.lines.map((line, l) => (
+          <div key={l} style={{ display: "flex", flexWrap: "wrap", width: "100%" }}>
+            {line.length === 0 ? (
+              <span> </span>
+            ) : (
+              lineTokens(line).map((token, t) => (
+                <span
+                  key={t}
+                  style={{
+                    fontWeight: token.bold ? 700 : 400,
+                    whiteSpace: "pre",
+                    color: token.accent ? colors.accent : token.highlight ? colors.highlightText : undefined,
+                    backgroundColor: token.highlight ? colors.highlightBackground : undefined,
+                  }}
+                >
+                  {token.text}
+                </span>
+              ))
+            )}
+          </div>
+        ));
+        return (
+          <div key={b} style={{ display: "flex", width: "100%", marginTop: type.gap, fontSize: type.size, lineHeight: type.lineHeight }}>
+            {block.kind === "item" && <div style={{ display: "flex", width: type.indent, flexShrink: 0, paddingLeft: type.size * 0.2 }}>•</div>}
+            <div style={{ display: "flex", flexDirection: "column", flexGrow: 1, minWidth: 0 }}>{lines}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 export type Assets = FitEnv & { avatar?: string; images: Map<string, string> };
 
-export function SlideView({ carousel, slide, index, assets }: { carousel: Carousel; slide: Slide; index: number; assets: Assets }): ReactNode {
+type SlideProps = { carousel: Carousel; slide: Slide; index: number; assets: Assets };
+
+function imageBlock({ slide, fit, hasText, src, placeholder, captionColor }: { slide: Slide; fit: ReturnType<typeof fitSlide>; hasText: boolean; src?: string; placeholder: string; captionColor: string }) {
+  if (!slide.image) return null;
+  const above = slide.image.position === "above";
+  const radius = slide.image.rounded ? 28 : 0;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", marginTop: hasText && !above ? LAYOUT.imageGap : 0, marginBottom: hasText && above ? LAYOUT.imageGap : 0 }}>
+      {src ? (
+        <img src={src} width={fit.imageWidth} height={fit.imageHeight} style={{ objectFit: "cover", borderRadius: radius }} />
+      ) : (
+        <div style={{ display: "flex", width: fit.imageWidth, height: fit.imageHeight, borderRadius: radius, background: placeholder }} />
+      )}
+      {slide.image.caption && <div style={{ display: "flex", marginTop: 14, fontSize: LAYOUT.captionSize, color: captionColor }}>{slide.image.caption}</div>}
+    </div>
+  );
+}
+
+function PostSlide({ carousel, slide, index, assets }: SlideProps) {
   const { width, height } = FORMATS[carousel.format];
   const palette = PALETTES[carousel.theme];
   const fit = fitSlide(carousel, slide, assets);
-  const image = slide.image ? assets.images.get(slide.image.src) : undefined;
   const hasText = slide.text.trim().length > 0;
-  const above = slide.image?.position === "above";
-  const radius = slide.image?.rounded ? 28 : 0;
-  const imageBlock = slide.image && (
-    <div style={{ display: "flex", flexDirection: "column", marginTop: hasText && !above ? LAYOUT.imageGap : 0, marginBottom: hasText && above ? LAYOUT.imageGap : 0 }}>
-      {image ? (
-        <img src={image} width={fit.imageWidth} height={fit.imageHeight} style={{ objectFit: "cover", borderRadius: radius }} />
-      ) : (
-        <div style={{ display: "flex", width: fit.imageWidth, height: fit.imageHeight, borderRadius: radius, background: palette.avatar }} />
-      )}
-      {slide.image.caption && <div style={{ display: "flex", marginTop: 14, fontSize: LAYOUT.captionSize, color: palette.caption }}>{slide.image.caption}</div>}
-    </div>
-  );
+  const image = imageBlock({ slide, fit, hasText, src: slide.image ? assets.images.get(slide.image.src) : undefined, placeholder: palette.avatar, captionColor: palette.caption });
+  const colors = { text: palette.text, accent: carousel.accent, highlightBackground: withAlpha(carousel.accent, carousel.theme === "dark" ? 0.3 : 0.42), highlightText: carousel.theme === "dark" ? carousel.accent : undefined };
   return (
     <div
       style={{
@@ -134,9 +161,9 @@ export function SlideView({ carousel, slide, index, assets }: { carousel: Carous
       }}
     >
       {slide.showHeader && <Header carousel={carousel} avatar={assets.avatar} />}
-      {slide.image?.position === "above" && imageBlock}
-      {hasText && <Body text={slide.text} fontSize={fit.fontSize} color={palette.text} />}
-      {slide.image?.position !== "above" && imageBlock}
+      {slide.image?.position === "above" && image}
+      {hasText && <Body text={slide.text} base={fit.fontSize} colors={colors} style="post" />}
+      {slide.image?.position !== "above" && image}
       {carousel.pageNumber && (
         <div style={{ display: "flex", position: "absolute", right: LAYOUT.padding, bottom: LAYOUT.padding - 8, fontSize: 28, color: palette.muted }}>
           {`${index + 1}/${carousel.slides.length}`}
@@ -144,4 +171,117 @@ export function SlideView({ carousel, slide, index, assets }: { carousel: Carous
       )}
     </div>
   );
+}
+
+const NOTE_PALETTES = {
+  dark: { background: "#000000", text: "#FFFFFF", muted: "#8E8E93", chrome: "#1C1C1E", icon: "#FFFFFF", placeholder: "#2C2C2E" },
+  light: { background: "#FFFFFF", text: "#000000", muted: "#8E8E93", chrome: "#F2F2F7", icon: "#1C1C1E", placeholder: "#E5E5EA" },
+} as const;
+
+function Icon({ size, color, paths, strokeWidth = 2 }: { size: number; color: string; paths: string[]; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      {paths.map((d) => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}
+
+const ICONS = {
+  back: ["m15 18-6-6 6-6"],
+  share: ["M12 2v13", "m16 6-4-4-4 4", "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"],
+  list: ["M3 6h.01", "M3 12h.01", "M3 18h.01", "M8 6h13", "M8 12h13", "M8 18h13"],
+  clip: ["m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"],
+  pen: ["M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", "m15 5 4 4"],
+  compose: ["M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7", "M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"],
+};
+
+function StatusBar({ time, color }: { time: string; color: string }) {
+  return (
+    <div style={{ display: "flex", position: "absolute", left: 0, top: 36, width: "100%", height: 64, alignItems: "center", justifyContent: "space-between", paddingLeft: 96, paddingRight: 96, boxSizing: "border-box" }}>
+      <div style={{ display: "flex", fontSize: 40, fontWeight: 600, color }}>{time}</div>
+      <div style={{ display: "flex", alignItems: "center" }}>
+        <div style={{ display: "flex", alignItems: "flex-end", height: 30, marginRight: 22 }}>
+          {[12, 18, 24, 30].map((h) => (
+            <div key={h} style={{ display: "flex", width: 7, height: h, marginLeft: 4, borderRadius: 2, background: color }} />
+          ))}
+        </div>
+        <div style={{ display: "flex", width: 58, height: 30, borderRadius: 9, border: `3px solid ${color}`, padding: 3, opacity: 0.95 }}>
+          <div style={{ display: "flex", width: "78%", height: "100%", borderRadius: 4, background: color }} />
+        </div>
+        <div style={{ display: "flex", width: 4, height: 12, marginLeft: 3, borderRadius: 2, background: color, opacity: 0.6 }} />
+      </div>
+    </div>
+  );
+}
+
+function NotesSlide({ carousel, slide, index, assets }: SlideProps) {
+  const { width, height } = FORMATS[carousel.format];
+  const palette = NOTE_PALETTES[carousel.theme];
+  const fit = fitSlide(carousel, slide, assets);
+  const box = contentBox(carousel);
+  const hasText = slide.text.trim().length > 0;
+  const { notes } = carousel;
+  const image = imageBlock({ slide, fit, hasText, src: slide.image ? assets.images.get(slide.image.src) : undefined, placeholder: palette.placeholder, captionColor: palette.muted });
+  const colors = { text: palette.text, accent: carousel.accent, highlightBackground: withAlpha(carousel.accent, carousel.theme === "dark" ? 0.3 : 0.42), highlightText: carousel.theme === "dark" ? carousel.accent : undefined };
+  const controlsTop = Math.max(notes.statusBar ? NOTES.statusBar : NOTES.topNoStatus, NOTES.controlsTop);
+  const dateTop = (notes.controls ? controlsTop + NOTES.controlsSize + 20 : notes.statusBar ? NOTES.statusBar : NOTES.topNoStatus);
+  const circle = (size: number, children: ReactNode, extra: Record<string, number> = {}) => (
+    <div style={{ display: "flex", position: "absolute", width: size, height: size, borderRadius: size, background: palette.chrome, alignItems: "center", justifyContent: "center", ...extra }}>{children}</div>
+  );
+  return (
+    <div style={{ display: "flex", width, height, background: palette.background, fontFamily: "Inter", position: "relative" }}>
+      {notes.statusBar && <StatusBar time={notes.time} color={palette.text} />}
+      {notes.controls && (
+        <>
+          {circle(NOTES.controlsSize, <Icon size={46} color={palette.icon} paths={ICONS.back} strokeWidth={2.4} />, { left: 48, top: controlsTop })}
+          <div style={{ display: "flex", position: "absolute", right: 48, top: controlsTop, width: 240, height: NOTES.controlsSize, borderRadius: NOTES.controlsSize, background: palette.chrome, alignItems: "center", justifyContent: "space-around", paddingLeft: 26, paddingRight: 26 }}>
+            <Icon size={40} color={palette.icon} paths={ICONS.share} />
+            <div style={{ display: "flex", alignItems: "center" }}>
+              {[0, 1, 2].map((dot) => (
+                <div key={dot} style={{ display: "flex", width: 9, height: 9, borderRadius: 9, background: palette.icon, marginLeft: dot ? 7 : 0 }} />
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+      {(notes.date || carousel.pageNumber) && (
+        <div style={{ display: "flex", position: "absolute", left: NOTES.paddingX, right: NOTES.paddingX, top: dateTop, height: NOTES.dateRow, alignItems: "center", justifyContent: "center", fontSize: 31, color: palette.muted }}>
+          <span>{notes.date}</span>
+          {carousel.pageNumber && <span style={{ position: "absolute", right: 0 }}>{`${index + 1}/${carousel.slides.length}`}</span>}
+        </div>
+      )}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          position: "absolute",
+          left: box.left,
+          top: box.top,
+          width: box.width,
+          height: box.height,
+          justifyContent: slide.align === "center" ? "center" : "flex-start",
+        }}
+      >
+        {slide.image?.position === "above" && image}
+        {hasText && <Body text={slide.text} base={fit.fontSize} colors={colors} style="notes" />}
+        {slide.image?.position !== "above" && image}
+      </div>
+      {notes.controls && (
+        <>
+          <div style={{ display: "flex", position: "absolute", left: 70, bottom: 76, width: 400, height: 108, borderRadius: 108, background: palette.chrome, alignItems: "center", justifyContent: "space-around", paddingLeft: 30, paddingRight: 30 }}>
+            <Icon size={46} color={palette.icon} paths={ICONS.list} />
+            <Icon size={44} color={palette.icon} paths={ICONS.clip} />
+            <Icon size={44} color={palette.icon} paths={ICONS.pen} />
+          </div>
+          {circle(108, <Icon size={46} color={palette.muted} paths={ICONS.compose} />, { right: 70, bottom: 76 })}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function SlideView(props: SlideProps): ReactNode {
+  return props.carousel.style === "notes" ? <NotesSlide {...props} /> : <PostSlide {...props} />;
 }

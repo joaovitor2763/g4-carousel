@@ -1,17 +1,18 @@
 import { Copy, Trash2 } from "lucide-react";
 import { Field, IconButton, SegmentedControl, Select, Switch, TextField, TextareaField, Tooltip } from "@g4ai/ds";
-import type { Slide } from "../../src/core/schema.ts";
+import type { Carousel, Slide } from "../../src/core/schema.ts";
 import { ImagePicker } from "./ImagePicker";
 
 const SIZE_OPTIONS = [
-  { value: "auto", label: "Automático (maior que cabe)" },
-  { value: "xl", label: "Capa (84 px)" },
-  { value: "lg", label: "Grande (56 px)" },
-  { value: "md", label: "Médio (44 px)" },
-  { value: "sm", label: "Pequeno (36 px)" },
+  { value: "auto", label: "Automático" },
+  { value: "xl", label: "Capa" },
+  { value: "lg", label: "Grande" },
+  { value: "md", label: "Médio" },
+  { value: "sm", label: "Pequeno" },
 ];
 
 type Props = {
+  style: Carousel["style"];
   slide: Slide;
   position: number;
   total: number;
@@ -20,7 +21,7 @@ type Props = {
   onRemove: () => void;
 };
 
-export function SlideFields({ slide, position, total, onChange, onDuplicate, onRemove }: Props) {
+export function SlideFields({ style, slide, position, total, onChange, onDuplicate, onRemove }: Props) {
   const image = slide.image;
   return (
     <div className="flex flex-col gap-4">
@@ -41,17 +42,17 @@ export function SlideFields({ slide, position, total, onChange, onDuplicate, onR
       </div>
       <TextareaField
         label="Texto"
-        hint="**negrito** · linha em branco separa parágrafos"
+        hint="**negrito** · ==destaque== · # título · ## 01 seção · ### subtítulo · - item"
         value={slide.text}
         onChange={(text) => onChange({ text })}
         autosize
         minRows={5}
         maxRows={16}
-        maxLength={1200}
+        maxLength={2000}
         counter
         className="[&_textarea]:text-[16px] md:[&_textarea]:text-input"
       />
-      <Select label="Tamanho do texto" value={slide.textSize} onValueChange={(value) => onChange({ textSize: value as Slide["textSize"] })} options={SIZE_OPTIONS} />
+      <Select label="Tamanho do texto" hint={style === "notes" ? "Automático usa o mesmo tamanho em todos os slides" : undefined} value={slide.textSize} onValueChange={(value) => onChange({ textSize: value as Slide["textSize"] })} options={SIZE_OPTIONS} />
       <Field label="Posição">
         <SegmentedControl
           label="Posição"
@@ -63,7 +64,7 @@ export function SlideFields({ slide, position, total, onChange, onDuplicate, onR
           ]}
         />
       </Field>
-      <Switch label="Mostrar perfil neste slide" checked={slide.showHeader} onCheckedChange={(showHeader) => onChange({ showHeader })} />
+      {style === "post" && <Switch label="Mostrar perfil neste slide" checked={slide.showHeader} onCheckedChange={(showHeader) => onChange({ showHeader })} />}
       <ImagePicker
         label="Imagem do slide"
         value={image?.src}

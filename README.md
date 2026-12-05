@@ -1,6 +1,11 @@
 # G4 Carrossel
 
-Gera carrosséis no estilo de post: cabeçalho de perfil, texto com negrito e imagem opcional. Sai em PNG (4:5 e 1:1) e PDF (LinkedIn).
+Gera carrosséis em dois estilos e sai em PNG (4:5, 3:4 e 1:1) e PDF (LinkedIn):
+
+| Estilo  | Visual                                                                                  |
+| ------- | --------------------------------------------------------------------------------------- |
+| `post`  | Post de rede social: cabeçalho de perfil (foto, nome, selo, @), texto e imagem opcional |
+| `notes` | Nota de celular: barra de status, botões, data, título com destaque, seções numeradas  |
 
 O mesmo núcleo atende quatro entradas:
 
@@ -45,10 +50,16 @@ Um carrossel é um JSON. O schema completo sai em `carousel schema`, `GET /api/s
 
 | Campo                         | Valores                                    | Padrão      |
 | ----------------------------- | ------------------------------------------ | ----------- |
-| `format`                      | `portrait` (1080×1350), `square` (1080×1080) | `portrait`  |
+| `style`                       | `post`, `notes`                            | `post`      |
+| `format`                      | `portrait` (1080×1350), `tall` (1080×1440), `square` (1080×1080) | `portrait` |
 | `theme`                       | `light`, `dark`                            | `light`     |
+| `accent`                      | `#rrggbb`: destaque, número da seção, marcador | `#FFD60A` |
+| `notes.date`                  | texto da data no topo (só `notes`)         | `""`        |
+| `notes.time`                  | hora da barra de status                    | `9:41`      |
+| `notes.statusBar`             | barra de status                            | `true`      |
+| `notes.controls`              | botões do topo e barra de ferramentas      | `true`      |
 | `header.*`                    | mostra ou esconde foto, nome, @ e selo     | tudo `true` |
-| `slides[].text`               | `**negrito**`; linha em branco = parágrafo | `""`        |
+| `slides[].text`               | marcação abaixo                            | `""`        |
 | `slides[].textSize`           | `auto`, `xl` (84), `lg` (56), `md` (44), `sm` (36) | `auto` |
 | `slides[].align`              | `top`, `center`                            | `center`    |
 | `slides[].showHeader`         | cabeçalho neste slide                      | `true`      |
@@ -58,7 +69,21 @@ Um carrossel é um JSON. O schema completo sai em `carousel schema`, `GET /api/s
 | `slides[].image.rounded`      | cantos arredondados                        | `true`      |
 | `slides[].image.caption`      | crédito abaixo da imagem                   | —           |
 
-`auto` escolhe o maior tamanho de fonte que cabe. A medida usa as métricas reais da fonte Inter. Com texto e imagem, a imagem fica com pelo menos 42% da área quando dá, e com pelo menos 30% quando o texto é longo. Um texto que não cabe volta como aviso em toda resposta (`warnings`), sem bloquear.
+### Marcação do texto
+
+| Marcação          | Resultado                                              |
+| ----------------- | ------------------------------------------------------ |
+| `**negrito**`     | negrito                                                |
+| `==destaque==`    | fundo na cor de destaque                               |
+| `# Título`        | título grande, em negrito                              |
+| `## 01 Seção`     | seção; o número inicial fica na cor de destaque        |
+| `### Subtítulo`   | subtítulo em negrito                                   |
+| `- item`          | item com marcador                                      |
+| linha em branco   | novo parágrafo                                         |
+
+A marcação vale nos dois estilos. `carousel example --style notes` mostra um carrossel de nota.
+
+`auto` escolhe o maior tamanho de fonte que cabe. No estilo `notes`, todos os slides em `auto` usam o mesmo tamanho: o do slide mais cheio. A medida usa as métricas reais da fonte Inter. Com texto e imagem, a imagem fica com pelo menos 42% da área quando dá, e com pelo menos 30% quando o texto é longo. Um texto que não cabe volta como aviso em toda resposta (`warnings`), sem bloquear.
 
 ## Editar por operações
 
@@ -66,7 +91,7 @@ Agentes editam sem reenviar o carrossel inteiro. As operações rodam em ordem, 
 
 | `op`             | Campos                                                              |
 | ---------------- | ------------------------------------------------------------------- |
-| `settings`       | `set`: `title`, `format`, `theme`, `profile`, `header`, `pageNumber` |
+| `settings`       | `set`: `title`, `style`, `format`, `theme`, `accent`, `notes`, `profile`, `header`, `pageNumber` |
 | `updateSlide`    | `slide` (id), `set`: só os campos que mudam; `image: null` tira     |
 | `addSlide`       | `slide`, `at` (posição de 0; sem `at`, no fim)                      |
 | `removeSlide`    | `slide`                                                             |
@@ -76,7 +101,7 @@ Agentes editam sem reenviar o carrossel inteiro. As operações rodam em ordem, 
 ## CLI
 
 ```bash
-carousel example > spec.json
+carousel example > spec.json                     # post; --style notes para nota
 carousel check spec.json                         # fonte e "cabe?" por slide
 carousel render spec.json --out out/             # um PNG por slide
 carousel render spec.json --format square --kind zip
@@ -100,7 +125,7 @@ Use `-` no lugar do arquivo para ler da entrada padrão. A saída é JSON. Um er
 | `PUT /api/carousels/:id`              | Substitui                                                        |
 | `PATCH /api/carousels/:id`            | `{ "ops": [...] }`                                               |
 | `DELETE /api/carousels/:id`           | Apaga                                                            |
-| `GET /api/carousels/:id/render`       | `kind=zip\|pdf\|png\|svg`, `format=portrait\|square`, `slide=N`  |
+| `GET /api/carousels/:id/render`       | `kind=zip\|pdf\|png\|svg`, `format=portrait\|tall\|square`, `slide=N`  |
 | `POST /api/render`                    | Mesmo render, para um JSON que não fica salvo                    |
 | `POST /api/assets`                    | Corpo = bytes da imagem, `content-type` da imagem → `{ src }`    |
 
@@ -139,10 +164,11 @@ flowchart LR
 
 - `src/core/` não depende do servidor: schema, texto, medida, layout e render.
 - O editor desenha a prévia pelo mesmo render do servidor (`POST /api/preview`, SVG). A prévia e o PNG exportado são iguais.
-- As cores dos slides imitam o post (`layout.tsx`, `PALETTES`) e não são tokens do DS. A interface do editor usa só o DS.
+- As cores dos slides imitam o post e a nota (`layout.tsx`, `PALETTES` e `NOTE_PALETTES`) e não são tokens do DS. A interface do editor usa só o DS.
 
 ## Limites conhecidos
 
+- Os ícones da nota são do Lucide, não os do sistema do celular. A barra de status é desenhada, não uma captura.
 - Emoji não aparece: a fonte Inter não tem emoji, e o render não carrega uma fonte de emoji.
 - O editor salva 700 ms depois da última mudança, com o carrossel inteiro. Se um agente edita o mesmo carrossel com o editor aberto, a última gravação vence.
 - Sem autenticação e só local. Publicar pede chave de API ou Cloudflare Access, e outro armazenamento (D1 e R2).

@@ -5,7 +5,7 @@ import { fitSlide, lintCarousel } from "../src/core/fit.ts";
 import { applyOperation, applyOperations } from "../src/core/ops.ts";
 import { renderCarousel, toPdf } from "../src/core/render.ts";
 import { CarouselError, EXAMPLE, parseCarousel } from "../src/core/schema.ts";
-import { parseText } from "../src/core/text.ts";
+import { parseBlocks } from "../src/core/text.ts";
 
 const PNG_1x1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 const base = () => parseCarousel(EXAMPLE);
@@ -24,25 +24,31 @@ describe("carousel spec", () => {
   });
 
   it("explains invalid input by path", () => {
-    expect(() => parseCarousel({ profile: { name: "" }, slides: [] })).toThrowError(CarouselError);
+    expect(() => parseCarousel({ accent: "amarelo", slides: [] })).toThrowError(CarouselError);
     try {
-      parseCarousel({ profile: { name: "" }, slides: [] });
+      parseCarousel({ accent: "amarelo", slides: [] });
     } catch (error) {
-      expect((error as CarouselError).issues.join(" ")).toMatch(/profile\.name.*slides/s);
+      expect((error as CarouselError).issues.join(" ")).toMatch(/accent.*slides/s);
     }
   });
 
   it("parses bold runs, lines and paragraphs", () => {
-    expect(parseText("**R$ 1.621** por mês\n→ item\n\nsegundo")).toEqual([
-      [
-        [
-          { text: "R$ 1.621", bold: true },
-          { text: " por mês", bold: false },
-        ],
-        [{ text: "→ item", bold: false }],
-      ],
-      [[{ text: "segundo", bold: false }]],
+    const blocks = parseBlocks("**R$ 1.621** por mês\n→ item\n\nsegundo");
+    expect(blocks.map((b) => [b.kind, b.lines.length, b.afterBlank])).toEqual([
+      ["paragraph", 2, false],
+      ["paragraph", 1, true],
     ]);
+    expect(blocks[0]!.lines[0]).toEqual([
+      { text: "R$ 1.621", bold: true, highlight: false },
+      { text: " por mês", bold: false, highlight: false },
+    ]);
+  });
+
+  it("parses note headings, numbered sections, items and highlights", () => {
+    const blocks = parseBlocks("# Título com ==destaque==\nLinha\n\n## 01 Contas\n### Sub\n- um\n- dois");
+    expect(blocks.map((b) => b.kind)).toEqual(["title", "paragraph", "section", "subtitle", "item", "item"]);
+    expect(blocks[0]!.lines[0]!.find((r) => r.highlight)?.text).toBe("destaque");
+    expect(blocks[2]!.lines[0]![0]).toMatchObject({ text: "01 ", accent: true });
   });
 });
 
@@ -91,6 +97,11 @@ describe("fitting", () => {
     expect(dense!.overflow).toBe(false);
   });
 
+  it("warns when a post has no profile name", async () => {
+    const warnings = lintCarousel(parseCarousel({ slides: [{ text: "oi" }] }), await loadMeasure());
+    expect(warnings.some((w) => /profile\.name/.test(w.message))).toBe(true);
+  });
+
   it("warns when the text cannot fit at the chosen size", async () => {
     const carousel = parseCarousel({ ...EXAMPLE, slides: [{ text: "palavra ".repeat(140), textSize: "xl" }] });
     const warnings = lintCarousel(carousel, await loadMeasure());
@@ -103,6 +114,33 @@ describe("fitting", () => {
     const fit = fitSlide(carousel, carousel.slides[0]!, { measure, ratio: () => 2 });
     expect(fit.imageWidth / fit.imageHeight).toBeCloseTo(2, 1);
     expect(fit.overflow).toBe(false);
+  });
+});
+
+describe("notes style", () => {
+  const note = (text: string, extra: object = {}) =>
+    parseCarousel({ style: "notes", format: "tall", pageNumber: true, notes: { date: "4 de dezembro" }, slides: [{ text, align: "top" }, { text: "curto", align: "top" }], ...extra });
+
+  it("needs no profile and uses one font size for all auto slides", async () => {
+    const carousel = note("# Título\n- " + "item longo ".repeat(30));
+    const measure = await loadMeasure();
+    const sizes = carousel.slides.map((slide) => fitSlide(carousel, slide, measure).fontSize);
+    expect(sizes[0]).toBe(sizes[1]);
+    expect(lintCarousel(carousel, measure)).toEqual([]);
+  });
+
+  it("gives the text more room without the phone chrome", async () => {
+    const measure = await loadMeasure();
+    const text = "- linha\n".repeat(26);
+    const withChrome = note(text);
+    const bare = note(text, { notes: { statusBar: false, controls: false } });
+    expect(fitSlide(bare, bare.slides[0]!, measure).available).toBeGreaterThan(fitSlide(withChrome, withChrome.slides[0]!, measure).available);
+  });
+
+  it("renders 1080×1440 with the accent colour on highlights", async () => {
+    const rendered = await renderCarousel(note("# Como ==dobramos== a retenção", { accent: "#30D158" }), { png: true, only: [0] });
+    expect(pngSize(rendered.slides[0]!.png!)).toEqual({ width: 1080, height: 1440 });
+    expect(rendered.slides[0]!.svg).toContain("rgba(48, 209, 88");
   });
 });
 

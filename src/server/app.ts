@@ -1,12 +1,12 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { OperationSchema } from "../core/ops.ts";
-import { carouselJsonSchema, CarouselError, parseCarousel } from "../core/schema.ts";
+import { FORMAT_NAMES, carouselJsonSchema, CarouselError, parseCarousel } from "../core/schema.ts";
 import type { RenderRequest, Service } from "../service.ts";
 
 const RenderQuery = z.object({
   kind: z.enum(["png", "zip", "pdf", "svg"]).default("zip"),
-  format: z.enum(["portrait", "square"]).optional(),
+  format: z.enum(FORMAT_NAMES).optional(),
   slide: z.coerce.number().int().min(1).optional(),
 });
 

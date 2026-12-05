@@ -1,10 +1,13 @@
 import { z } from "zod";
-import { CarouselError, parseCarousel, ProfileSchema, SlideImageSchema, SlideSchema, TEXT_SIZES, type Carousel } from "./schema.ts";
+import { CarouselError, FORMAT_NAMES, parseCarousel, ProfileSchema, SlideImageSchema, SlideSchema, TEXT_SIZES, type Carousel } from "./schema.ts";
 
 export const SettingsPatchSchema = z.object({
   title: z.string().min(1).max(120).optional(),
-  format: z.enum(["portrait", "square"]).optional(),
+  format: z.enum(FORMAT_NAMES).optional(),
   theme: z.enum(["light", "dark"]).optional(),
+  style: z.enum(["post", "notes"]).optional(),
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+  notes: z.object({ date: z.string().max(60), time: z.string().max(8), statusBar: z.boolean(), controls: z.boolean() }).partial().optional(),
   profile: z
     .object({
       name: z.string().min(1).max(60),
@@ -20,7 +23,7 @@ export const SettingsPatchSchema = z.object({
 
 export const SlidePatchSchema = z
   .object({
-    text: z.string().max(1200),
+    text: z.string().max(2000),
     textSize: z.enum(TEXT_SIZES),
     align: z.enum(["top", "center"]),
     showHeader: z.boolean(),
@@ -63,7 +66,8 @@ export function applyOperation(carousel: Carousel, input: unknown): Carousel {
   const next = structuredClone(carousel);
   switch (op.op) {
     case "settings": {
-      const { profile, header, ...rest } = op.set;
+      const { profile, header, notes, ...rest } = op.set;
+      if (notes) next.notes = { ...next.notes, ...defined(notes) };
       Object.assign(next, defined(rest));
       if (profile) {
         const { avatar, ...fields } = profile;

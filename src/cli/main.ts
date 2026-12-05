@@ -4,17 +4,17 @@ import { parseArgs } from "node:util";
 import JSZip from "jszip";
 import { z } from "zod";
 import { OperationSchema } from "../core/ops.ts";
-import { carouselJsonSchema, CarouselError, EXAMPLE, parseCarousel } from "../core/schema.ts";
+import { FORMAT_NAMES, carouselJsonSchema, CarouselError, EXAMPLE, NOTES_EXAMPLE, parseCarousel } from "../core/schema.ts";
 import { createService } from "../service.ts";
 import { createStore } from "../store/files.ts";
 
 const HELP = `carousel <comando> [opções]
 
 Arquivo (sem servidor):
-  render <spec.json|->   Gera os slides. --kind png|zip|pdf|svg (padrão png), --format portrait|square,
+  render <spec.json|->   Gera os slides. --kind png|zip|pdf|svg (padrão png), --format portrait|tall|square,
                          --slide N (só um slide), --out <pasta> (padrão ./out)
   check <spec.json|->    Valida e mostra, por slide, a fonte escolhida e se o texto cabe
-  example                Imprime um carrossel de exemplo
+  example [--style notes] Imprime um carrossel de exemplo (post ou notes)
   schema                 Imprime o JSON Schema do carrossel e das operações
 
 Carrosséis salvos (pasta data/ ou CAROUSEL_DATA):
@@ -44,7 +44,7 @@ const print = (value: unknown) => process.stdout.write(`${JSON.stringify(value, 
 
 async function writeOutput(input: unknown, values: { kind?: string; format?: string; slide?: string; out?: string }, baseDir: string) {
   const kind = z.enum(["png", "zip", "pdf", "svg"]).parse(values.kind ?? "png");
-  const format = values.format ? z.enum(["portrait", "square"]).parse(values.format) : undefined;
+  const format = values.format ? z.enum(FORMAT_NAMES).parse(values.format) : undefined;
   const slide = values.slide ? Number(values.slide) : undefined;
   const out = path.resolve(values.out ?? "out");
   await mkdir(out, { recursive: true });
@@ -69,7 +69,7 @@ async function writeOutput(input: unknown, values: { kind?: string; format?: str
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { kind: { type: "string" }, format: { type: "string" }, slide: { type: "string" }, out: { type: "string" }, help: { type: "boolean", short: "h" } },
+    options: { style: { type: "string" }, kind: { type: "string" }, format: { type: "string" }, slide: { type: "string" }, out: { type: "string" }, help: { type: "boolean", short: "h" } },
   });
   const [command, arg1, arg2] = positionals;
   switch (command) {
@@ -82,7 +82,7 @@ async function main() {
       return print(await service.inspect(parseCarousel(value), { allowFiles: true }));
     }
     case "example":
-      return print(EXAMPLE);
+      return print(values.style === "notes" ? NOTES_EXAMPLE : EXAMPLE);
     case "schema":
       return print({ carousel: carouselJsonSchema(), operation: z.toJSONSchema(OperationSchema, { io: "input" }) });
     case "list":

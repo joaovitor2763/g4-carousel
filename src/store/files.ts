@@ -8,7 +8,7 @@ const MIME: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(
 const ASSET = /^asset:([a-f0-9]{64}\.(png|jpg|webp|gif))$/;
 const ID = /^[a-z0-9-]{6,40}$/;
 
-export type Summary = { id: string; title: string; slides: number; format: Carousel["format"]; theme: Carousel["theme"]; updatedAt?: string };
+export type Summary = { id: string; title: string; slides: number; style: Carousel["style"]; format: Carousel["format"]; theme: Carousel["theme"]; updatedAt?: string };
 
 export function dataDir() {
   return path.resolve(process.env.CAROUSEL_DATA ?? path.join(process.cwd(), "data"));
@@ -66,7 +66,7 @@ export function createStore(root = dataDir()) {
           .map(async (name) => {
             try {
               const c = await get(name.slice(0, -5));
-              return <Summary>{ id: c.id!, title: c.title, slides: c.slides.length, format: c.format, theme: c.theme, updatedAt: c.updatedAt };
+              return <Summary>{ id: c.id!, title: c.title, slides: c.slides.length, style: c.style, format: c.format, theme: c.theme, updatedAt: c.updatedAt };
             } catch {
               return undefined;
             }
