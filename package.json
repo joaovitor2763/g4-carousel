@@ -1,0 +1,57 @@
+{
+  "name": "g4-carousel",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gerador de carrosséis no estilo de post (Instagram, X, LinkedIn): editor com @g4ai/ds e uso headless por CLI, API HTTP e MCP.",
+  "type": "module",
+  "packageManager": "pnpm@11.15.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "carousel": "./bin/carousel.mjs"
+  },
+  "scripts": {
+    "dev": "node bin/carousel.mjs serve & vite",
+    "dev:web": "vite",
+    "serve": "node bin/carousel.mjs serve",
+    "mcp": "node bin/carousel.mjs mcp",
+    "build": "vite build",
+    "start": "vite build && node bin/carousel.mjs serve",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "ds:audit": "g4os-ds audit web/src",
+    "check": "tsc --noEmit -p . && vitest run && g4os-ds audit web/src && vite build"
+  },
+  "dependencies": {
+    "@g4ai/ds": "0.16.1",
+    "@hono/node-server": "2.1.11",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@resvg/resvg-js": "2.6.2",
+    "hono": "4.13.23",
+    "image-size": "2.3.0",
+    "inter-ui": "3.19.3",
+    "jszip": "3.10.2",
+    "opentype.js": "2.0.0",
+    "pdf-lib": "1.17.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "satori": "0.64.3",
+    "tsx": "4.23.15",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@base-ui/react": "1.9.0",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/node": "26.6.11",
+    "@types/opentype.js": "1.3.10",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "lucide-react": "1.87.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vitest": "5.1.2"
+  }
+}

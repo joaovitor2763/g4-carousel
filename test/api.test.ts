@@ -1,0 +1,70 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import JSZip from "jszip";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { EXAMPLE } from "../src/core/schema.ts";
+import { createApp } from "../src/server/app.ts";
+import { createService } from "../src/service.ts";
+import { createStore } from "../src/store/files.ts";
+
+const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+
+let dir: string;
+let app: ReturnType<typeof createApp>;
+const json = (method: string, body: unknown) => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+beforeAll(async () => {
+  dir = await mkdtemp(path.join(tmpdir(), "carousel-"));
+  app = createApp(createService(createStore(dir)));
+});
+afterAll(() => rm(dir, { recursive: true, force: true }));
+
+describe("HTTP API", () => {
+  it("creates, edits, exports and deletes a carousel", async () => {
+    const created = await app.request("/api/carousels", json("POST", EXAMPLE));
+    expect(created.status).toBe(201);
+    const { carousel } = (await created.json()) as { carousel: { id: string } };
+
+    const edited = await app.request(`/api/carousels/${carousel.id}`, json("PATCH", { ops: [{ op: "settings", set: { theme: "dark" } }, { op: "addSlide", slide: { text: "fim" } }] }));
+    const body = (await edited.json()) as { carousel: { theme: string; slides: unknown[] } };
+    expect(body.carousel.theme).toBe("dark");
+    expect(body.carousel.slides).toHaveLength(3);
+
+    const zip = await app.request(`/api/carousels/${carousel.id}/render?kind=zip&format=square`);
+    expect(zip.headers.get("content-type")).toBe("application/zip");
+    expect(Object.keys((await JSZip.loadAsync(await zip.arrayBuffer())).files)).toEqual(["01-1080x1080.png", "02-1080x1080.png", "03-1080x1080.png"]);
+
+    const pdf = await app.request(`/api/carousels/${carousel.id}/render?kind=pdf`);
+    expect(pdf.headers.get("content-type")).toBe("application/pdf");
+
+    expect((await app.request(`/api/carousels/${carousel.id}`, { method: "DELETE" })).status).toBe(204);
+    expect((await app.request(`/api/carousels/${carousel.id}`)).status).toBe(404);
+  });
+
+  it("renders a spec without saving it", async () => {
+    const response = await app.request("/api/render?kind=png&slide=1", json("POST", EXAMPLE));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+  });
+
+  it("stores an uploaded image and uses it in a slide", async () => {
+    const upload = await app.request("/api/assets", { method: "POST", headers: { "content-type": "image/png" }, body: PNG });
+    const { src } = (await upload.json()) as { src: string };
+    expect(src).toMatch(/^asset:[a-f0-9]{64}\.png$/);
+    const svg = await app.request("/api/preview", json("POST", { carousel: { ...EXAMPLE, slides: [{ text: "a", image: { src } }] }, slide: 1 }));
+    expect(await svg.text()).toContain("data:image/png;base64");
+  });
+
+  it("answers invalid input with the issues", async () => {
+    const response = await app.request("/api/carousels", json("POST", { slides: [] }));
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { issues: string[] };
+    expect(body.issues.some((issue) => issue.startsWith("profile"))).toBe(true);
+  });
+
+  it("refuses local file paths over HTTP", async () => {
+    const response = await app.request("/api/render?kind=png&slide=1", json("POST", { ...EXAMPLE, slides: [{ text: "", image: { src: "/etc/passwd" } }] }));
+    expect(response.status).toBe(400);
+  });
+});

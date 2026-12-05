@@ -1,0 +1,22 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { createService } from "../service.ts";
+import { createStore } from "../store/files.ts";
+import { createApp } from "./app.ts";
+
+const port = Number(process.env.PORT ?? 8787);
+const store = createStore();
+const app = createApp(createService(store));
+const web = path.resolve(import.meta.dirname, "../../web/dist");
+
+if (existsSync(web)) {
+  const root = path.relative(process.cwd(), web);
+  app.use("/*", serveStatic({ root }));
+  app.get("*", serveStatic({ root, path: "index.html" }));
+}
+
+serve({ fetch: app.fetch, port, hostname: process.env.HOST ?? "127.0.0.1" }, (info) => {
+  console.log(`g4-carousel: http://${info.address}:${info.port} (dados em ${store.root})`);
+});
