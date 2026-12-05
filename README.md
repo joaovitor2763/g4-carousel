@@ -14,7 +14,8 @@ O mesmo núcleo atende quatro entradas:
 | Editor    | Pessoas                                   | `pnpm start` → http://127.0.0.1:8787  |
 | CLI       | Scripts e agentes com terminal            | `carousel render spec.json`           |
 | API HTTP  | Sistemas externos (n8n, outro backend)    | `pnpm serve` → `/api/*`               |
-| MCP       | Agentes (Claude Code, Galts por fonte MCP) | `carousel mcp` (stdio)                |
+| MCP       | Agentes (Claude Code, Codex, Cursor…)     | `carousel mcp` (stdio)                |
+| Skill     | Agentes com terminal (Pi, Codex, Claude Code) | `skills/g4-carousel/SKILL.md`     |
 
 O MVP roda só local, sem autenticação. Não exponha a porta.
 
@@ -24,10 +25,10 @@ O MVP roda só local, sem autenticação. Não exponha a porta.
 pnpm install
 pnpm start            # build do editor + API em http://127.0.0.1:8787
 pnpm dev              # API + Vite com recarga (editor em http://localhost:5173)
-pnpm check            # tipos, testes, auditoria do DS e build
+pnpm check            # tipos, testes e build
 ```
 
-Node 24 (`.node-version`) e pnpm 11 (`packageManager`). Os carrosséis ficam em `data/` (troque com `CAROUSEL_DATA`).
+Node 24 (`.node-version`) e pnpm 11 (`packageManager`). Os carrosséis ficam em `data/`, na pasta do projeto, de qualquer pasta que o comando rode (troque com `CAROUSEL_DATA`).
 
 ## O carrossel
 
@@ -129,25 +130,83 @@ Use `-` no lugar do arquivo para ler da entrada padrão. A saída é JSON. Um er
 
 A API não aceita caminho de arquivo local em `src`. Envie a imagem para `/api/assets` e use o `asset:` que volta.
 
-## MCP
+## Usar com agentes de IA
+
+Há dois caminhos. Os dois usam o mesmo núcleo e a mesma pasta `data/`, então o editor mostra o que o agente criou.
+
+| Caminho | Funciona em                                                     | Como                                         |
+| ------- | --------------------------------------------------------------- | -------------------------------------------- |
+| MCP     | Claude Code, Claude Desktop, Codex, Cursor, Gemini CLI e outros | Servidor `carousel mcp` (stdio)              |
+| Skill   | Pi, Codex, Claude Code e qualquer agente com terminal           | `skills/g4-carousel/SKILL.md` + CLI `carousel` |
+
+Nos exemplos, troque `/caminho/g4-carousel` pela pasta do clone. Os carrosséis ficam em `/caminho/g4-carousel/data`. Para outra pasta, defina `CAROUSEL_DATA`.
+
+### Deixar o comando `carousel` no PATH
+
+```bash
+cd /caminho/g4-carousel && pnpm install && npm link
+carousel --help
+```
+
+O `npm link` põe `carousel` na pasta global do npm. Se o terminal não achar o comando, confira se `$(npm prefix -g)/bin` está no PATH.
+
+Sem isso, use `node /caminho/g4-carousel/bin/carousel.mjs` no lugar de `carousel`.
+
+### MCP
+
+Claude Code:
+
+```bash
+claude mcp add --scope user g4-carousel -- node /caminho/g4-carousel/bin/carousel.mjs mcp
+```
+
+Codex (CLI e extensão):
+
+```bash
+codex mcp add g4-carousel -- node /caminho/g4-carousel/bin/carousel.mjs mcp
+```
+
+Ou em `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.g4-carousel]
+command = "node"
+args = ["/caminho/g4-carousel/bin/carousel.mjs", "mcp"]
+```
+
+Claude Desktop (`claude_desktop_config.json`), Cursor (`~/.cursor/mcp.json`) e Gemini CLI (`~/.gemini/settings.json`) usam o mesmo bloco:
 
 ```json
 {
   "mcpServers": {
-    "g4-carousel": { "command": "node", "args": ["/caminho/para/g4-carousel/bin/carousel.mjs", "mcp"], "env": { "CAROUSEL_DATA": "/caminho/para/g4-carousel/data" } }
+    "g4-carousel": { "command": "node", "args": ["/caminho/g4-carousel/bin/carousel.mjs", "mcp"] }
   }
 }
 ```
 
 Ferramentas: `carousel_schema`, `carousel_list`, `carousel_get`, `carousel_inspect`, `carousel_create`, `carousel_replace`, `carousel_edit`, `carousel_delete`, `carousel_preview` (devolve o PNG do slide para o agente ver) e `carousel_render` (grava PNG, ZIP ou PDF no disco).
 
-Com o mesmo `CAROUSEL_DATA`, o editor mostra o que o agente criou.
+### Skill (Pi e agentes sem MCP)
+
+O Pi não traz MCP de fábrica. Ele usa skills e o terminal. A skill ensina o agente a usar a CLI. Ligue a pasta da skill onde o agente procura:
+
+```bash
+mkdir -p ~/.agents/skills ~/.claude/skills
+ln -s /caminho/g4-carousel/skills/g4-carousel ~/.agents/skills/g4-carousel   # Pi e Codex
+ln -s /caminho/g4-carousel/skills/g4-carousel ~/.claude/skills/g4-carousel   # Claude Code
+```
+
+Reinicie o agente depois. Um agente sem skill e sem MCP usa a CLI direto: `carousel schema` devolve o manual e o schema em JSON.
+
+### Outros sistemas (n8n, backend, Galts)
+
+Use a API HTTP (`pnpm serve`). Ela roda só local e sem autenticação. Para os Galts, o serviço precisa de um servidor com autenticação antes de entrar como fonte MCP.
 
 ## Como funciona
 
 ```mermaid
 flowchart LR
-  E[Editor React + @g4ai/ds] -->|/api| A[API Hono]
+  E[Editor React + Tailwind] -->|/api| A[API Hono]
   C[CLI] --> S[service.ts]
   M[MCP stdio] --> S
   A --> S
@@ -162,7 +221,9 @@ flowchart LR
 
 - `src/core/` não depende do servidor: schema, texto, medida, layout e render.
 - O editor desenha a prévia pelo mesmo render do servidor (`POST /api/preview`, SVG). A prévia e o PNG exportado são iguais.
-- As cores dos slides imitam o post e a nota (`layout.tsx`, `PALETTES` e `NOTE_PALETTES`) e não são tokens do DS. A interface do editor usa só o DS.
+- As cores dos slides imitam o post e a nota (`layout.tsx`, `PALETTES` e `NOTE_PALETTES`).
+- O editor tem visual próprio: componentes em `web/src/ui.tsx` e tokens em `web/src/index.css` (claro e escuro).
+- A API só aceita pedidos com `Host` local (`localhost`, `127.0.0.1`) e corpo `application/json`. Para outro nome de host, use `ALLOWED_HOSTS`.
 
 ## Limites conhecidos
 
