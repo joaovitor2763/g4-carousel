@@ -1,7 +1,7 @@
-import { Copy, Trash2 } from "lucide-react";
-import { Field, IconButton, SegmentedControl, Select, Switch, TextField, TextareaField, Tooltip } from "@g4ai/ds";
+import { AlignVerticalJustifyCenter, AlignVerticalJustifyStart, ArrowLeft, ArrowRight, Copy, Trash2, UserRound } from "lucide-react";
 import type { Carousel, Slide } from "../../src/core/schema.ts";
 import { ImagePicker } from "./ImagePicker";
+import { Card, Chips, IconButton, Segmented, TextArea, TextInput, Toggle } from "./ui";
 
 const SIZE_OPTIONS = [
   { value: "auto", label: "Automático" },
@@ -9,7 +9,16 @@ const SIZE_OPTIONS = [
   { value: "lg", label: "Grande" },
   { value: "md", label: "Médio" },
   { value: "sm", label: "Pequeno" },
-];
+] as const;
+
+const MARKUP = [
+  ["**negrito**", "negrito"],
+  ["==destaque==", "destaque"],
+  ["# ", "título"],
+  ["## 01 ", "seção"],
+  ["### ", "subtítulo"],
+  ["- ", "item"],
+] as const;
 
 type Props = {
   style: Carousel["style"];
@@ -19,62 +28,81 @@ type Props = {
   onChange: (patch: Partial<Slide>) => void;
   onDuplicate: () => void;
   onRemove: () => void;
+  onMove: (delta: -1 | 1) => void;
 };
 
-export function SlideFields({ style, slide, position, total, onChange, onDuplicate, onRemove }: Props) {
+export function SlideFields({ style, slide, position, total, onChange, onDuplicate, onRemove, onMove }: Props) {
   const image = slide.image;
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-section font-semibold text-ink">Slide {position}</span>
-        <div className="flex items-center gap-1">
-          <Tooltip content="Duplicar slide">
-            <IconButton label="Duplicar slide" size="sm" onClick={onDuplicate}>
+    <>
+      <Card
+        title={
+          <span className="flex items-baseline gap-2">
+            Slide {position}
+            <span className="text-sm font-normal text-soft">de {total}</span>
+          </span>
+        }
+        action={
+          <div className="flex items-center gap-1.5">
+            <IconButton label="Mover para a esquerda" size="sm" onClick={() => onMove(-1)} disabled={position === 1}>
+              <ArrowLeft />
+            </IconButton>
+            <IconButton label="Mover para a direita" size="sm" onClick={() => onMove(1)} disabled={position === total}>
+              <ArrowRight />
+            </IconButton>
+            <IconButton label="Duplicar slide" size="sm" onClick={onDuplicate} disabled={total >= 20}>
               <Copy />
             </IconButton>
-          </Tooltip>
-          <Tooltip content={total === 1 ? "O carrossel precisa de um slide" : "Tirar slide"}>
             <IconButton label="Tirar slide" size="sm" onClick={onRemove} disabled={total === 1}>
               <Trash2 />
             </IconButton>
-          </Tooltip>
-        </div>
-      </div>
-      <TextareaField
-        label="Texto"
-        hint="**negrito** · ==destaque== · # título · ## 01 seção · ### subtítulo · - item"
-        value={slide.text}
-        onChange={(text) => onChange({ text })}
-        autosize
-        minRows={5}
-        maxRows={16}
-        maxLength={2000}
-        counter
-        className="[&_textarea]:text-[16px] md:[&_textarea]:text-input"
-      />
-      <Select label="Tamanho do texto" hint={style === "notes" ? "Automático usa o mesmo tamanho em todos os slides" : undefined} value={slide.textSize} onValueChange={(value) => onChange({ textSize: value as Slide["textSize"] })} options={SIZE_OPTIONS} />
-      <Field label="Posição">
-        <SegmentedControl
-          label="Posição"
+          </div>
+        }
+      >
+        <TextArea
+          label="Texto"
+          value={slide.text}
+          onChange={(text) => onChange({ text })}
+          maxLength={2000}
+          hint={
+            <div className="flex flex-wrap gap-1.5" aria-label="Marcação aceita">
+              {MARKUP.map(([code, name]) => (
+                <span key={code} className="inline-flex items-center gap-1.5 rounded-full bg-chip px-2.5 py-1 text-[11px] text-soft">
+                  <code className="font-mono text-ink">{code.trim()}</code>
+                  {name}
+                </span>
+              ))}
+            </div>
+          }
+        />
+        <Chips
+          label="Tamanho do texto"
+          hint={style === "notes" && slide.textSize === "auto" ? "Igual em todos os slides" : undefined}
+          value={slide.textSize}
+          onChange={(textSize) => onChange({ textSize })}
+          options={SIZE_OPTIONS.map((o) => ({ ...o }))}
+        />
+        <Segmented
+          label="Posição do texto"
           value={slide.align}
           onChange={(align) => onChange({ align })}
           options={[
-            { value: "top", label: "No topo" },
-            { value: "center", label: "No centro" },
+            { value: "top", label: "No topo", icon: <AlignVerticalJustifyStart /> },
+            { value: "center", label: "No centro", icon: <AlignVerticalJustifyCenter /> },
           ]}
         />
-      </Field>
-      {style === "post" && <Switch label="Mostrar perfil neste slide" checked={slide.showHeader} onCheckedChange={(showHeader) => onChange({ showHeader })} />}
-      <ImagePicker
-        label="Imagem do slide"
-        value={image?.src}
-        onChange={(src) => onChange({ image: src ? { src, fit: image?.fit ?? "natural", rounded: image?.rounded ?? true, position: image?.position ?? "below", caption: image?.caption } : undefined })}
-      />
-      {image && (
-        <div className="flex flex-col gap-4 rounded-lg border border-line p-3">
-          <TextField label="Legenda" optional value={image.caption ?? ""} onChange={(caption) => onChange({ image: { ...image, caption: caption || undefined } })} placeholder="Imagem: Divulgação/Marca" />
-          <Field label="Lugar da imagem">
-            <SegmentedControl
+        {style === "post" && <Toggle icon={<UserRound />} label="Perfil neste slide" checked={slide.showHeader} onChange={(showHeader) => onChange({ showHeader })} />}
+      </Card>
+      <Card title="Imagem">
+        <ImagePicker
+          label="Imagem do slide"
+          value={image?.src}
+          onChange={(src) => onChange({ image: src ? { src, fit: image?.fit ?? "natural", rounded: image?.rounded ?? true, position: image?.position ?? "below", caption: image?.caption } : undefined })}
+        />
+        {image && (
+          <>
+            <TextInput label="Legenda" hint="opcional" value={image.caption ?? ""} onChange={(caption) => onChange({ image: { ...image, caption: caption || undefined } })} placeholder="Imagem: Divulgação/Marca" maxLength={120} />
+            <Segmented
               label="Lugar da imagem"
               value={image.position}
               onChange={(position) => onChange({ image: { ...image, position } })}
@@ -83,21 +111,19 @@ export function SlideFields({ style, slide, position, total, onChange, onDuplica
                 { value: "above", label: "Acima do texto" },
               ]}
             />
-          </Field>
-          <Field label="Enquadramento">
-            <SegmentedControl
+            <Segmented
               label="Enquadramento"
               value={image.fit}
               onChange={(fit) => onChange({ image: { ...image, fit } })}
               options={[
-                { value: "natural", label: "Proporção original" },
-                { value: "cover", label: "Preencher a largura" },
+                { value: "natural", label: "Original" },
+                { value: "cover", label: "Preencher" },
               ]}
             />
-          </Field>
-          <Switch label="Cantos arredondados" checked={image.rounded} onCheckedChange={(rounded) => onChange({ image: { ...image, rounded } })} />
-        </div>
-      )}
-    </div>
+            <Toggle label="Cantos arredondados" checked={image.rounded} onChange={(rounded) => onChange({ image: { ...image, rounded } })} />
+          </>
+        )}
+      </Card>
+    </>
   );
 }

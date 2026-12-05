@@ -1,5 +1,4 @@
-import { forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from "react";
-import { setLinkComponent } from "@g4ai/ds";
+import { useSyncExternalStore } from "react";
 
 const subscribe = (cb: () => void) => {
   window.addEventListener("popstate", cb);
@@ -9,26 +8,20 @@ const subscribe = (cb: () => void) => {
 export function navigate(href: string) {
   window.history.pushState(null, "", href);
   window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo({ top: 0 });
 }
 
 export function usePathname() {
   return useSyncExternalStore(subscribe, () => window.location.pathname);
 }
 
-const Link = forwardRef<HTMLAnchorElement, AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }>(function Link({ href, onClick, children, ...props }, ref) {
-  const go = (e: MouseEvent<HTMLAnchorElement>) => {
-    onClick?.(e);
-    if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || props.target === "_blank" || /^[a-z]+:/i.test(href) || href.startsWith("/api/")) return;
-    e.preventDefault();
-    navigate(href);
-  };
-  return (
-    <a ref={ref} href={href} onClick={go} {...props}>
-      {children}
-    </a>
-  );
-});
-
 export function setupLinks() {
-  setLinkComponent(Link);
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as Element | null)?.closest?.("a");
+    const href = link?.getAttribute("href");
+    if (!link || !href || link.target === "_blank" || link.hasAttribute("download") || !href.startsWith("/") || href.startsWith("/api/")) return;
+    event.preventDefault();
+    navigate(href);
+  });
 }

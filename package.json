@@ -2,7 +2,7 @@
   "name": "g4-carousel",
   "version": "0.1.0",
   "private": true,
-  "description": "Gerador de carrosséis no estilo de post (Instagram, X, LinkedIn): editor com @g4ai/ds e uso headless por CLI, API HTTP e MCP.",
+  "description": "Gerador de carrosséis (post com perfil e nota de celular) para Instagram, X e LinkedIn: editor web e uso headless por CLI, API HTTP, MCP e skill.",
   "type": "module",
   "packageManager": "pnpm@11.15.1",
   "engines": {
@@ -20,11 +20,9 @@
     "start": "vite build && node bin/carousel.mjs serve",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
-    "ds:audit": "g4os-ds audit web/src",
-    "check": "tsc --noEmit -p . && vitest run && g4os-ds audit web/src && vite build"
+    "check": "tsc --noEmit -p . && vitest run && vite build"
   },
   "dependencies": {
-    "@g4ai/ds": "0.16.1",
     "@hono/node-server": "2.1.11",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@resvg/resvg-js": "2.6.2",
@@ -41,7 +39,6 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
-    "@base-ui/react": "1.9.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "26.6.11",
     "@types/opentype.js": "1.3.10",
