@@ -3,7 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
-import JSZip from "jszip";
 import { z } from "zod";
 import { OperationSchema } from "../core/ops.ts";
 import { FORMAT_NAMES, CarouselSchema, carouselJsonSchema, CarouselError, EXAMPLE, NOTES_EXAMPLE } from "../core/schema.ts";
@@ -136,18 +135,14 @@ server.registerTool(
       const carousel = await service.get(id);
       const dir = path.resolve(outDir ?? path.join(OUT, id));
       await mkdir(dir, { recursive: true });
-      const result = await service.render(carousel, { kind: kind === "png" ? "zip" : kind, format, allowFiles: true });
+      const result =
+        kind === "png"
+          ? await service.renderPngs(carousel, { format, allowFiles: true })
+          : await service.render(carousel, { kind, format, allowFiles: true }).then(({ bytes, filename, warnings }) => ({ files: [{ name: filename, bytes }], warnings }));
       const files: string[] = [];
-      if (kind === "png") {
-        const zip = await JSZip.loadAsync(result.bytes);
-        for (const name of Object.keys(zip.files).sort()) {
-          const target = path.join(dir, name);
-          await writeFile(target, await zip.files[name]!.async("uint8array"));
-          files.push(target);
-        }
-      } else {
-        const target = path.join(dir, result.filename);
-        await writeFile(target, result.bytes);
+      for (const { name, bytes } of result.files) {
+        const target = path.join(dir, name);
+        await writeFile(target, bytes);
         files.push(target);
       }
       return text({ files, warnings: result.warnings });

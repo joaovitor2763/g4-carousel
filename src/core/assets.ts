@@ -1,14 +1,13 @@
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { imageSize } from "image-size";
-import opentype from "opentype.js";
+import type opentype from "opentype.js";
 import type { Font } from "satori";
 import type { Measure } from "./fit.ts";
-import type { Assets } from "./layout.tsx";
+import type { Assets } from "./layout.ts";
 import { CarouselError, type Carousel } from "./schema.ts";
 
-const require = createRequire(import.meta.url);
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const MIME: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
 
@@ -17,7 +16,7 @@ let measurer: Promise<Measure> | undefined;
 
 export function loadFonts() {
   fonts ??= (async () => {
-    const dir = path.join(path.dirname(require.resolve("inter-ui/package.json")), "Inter (web)");
+    const dir = fileURLToPath(new URL("../../fonts", import.meta.url));
     const weights = [
       [400, "Inter-Regular.woff"],
       [500, "Inter-Medium.woff"],
@@ -32,7 +31,7 @@ export function loadFonts() {
 }
 
 export function loadMeasure() {
-  measurer ??= loadFonts().then((list) => {
+  measurer ??= Promise.all([loadFonts(), import("opentype.js")]).then(([list, { default: opentype }]) => {
     const parse = (weight: number) => {
       const data = list.find((font) => font.weight === weight)!.data as Buffer;
       return opentype.parse(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength));
@@ -102,6 +101,14 @@ export async function resolveImage(src: string, options: ResolveOptions = {}): P
   return toDataUri(bytes, sniff(bytes, MIME[path.extname(file).toLowerCase()] ?? "image/png"));
 }
 
+const ratios = new Map<string, number | undefined>();
+
+function cachedRatio(src: string, dataUri: string) {
+  if (!src.startsWith("asset:")) return imageRatio(dataUri);
+  if (!ratios.has(src)) ratios.set(src, imageRatio(dataUri));
+  return ratios.get(src);
+}
+
 export function imageRatio(dataUri: string) {
   try {
     const size = imageSize(Buffer.from(dataUri.slice(dataUri.indexOf(",") + 1), "base64"));
@@ -120,7 +127,7 @@ export async function resolveAssets(carousel: Carousel, options: ResolveOptions 
   const avatar = carousel.profile.avatar && carousel.header.avatar ? await resolveImage(carousel.profile.avatar, options) : undefined;
   const ratios = new Map<string, number>();
   for (const [src, data] of images) {
-    const ratio = imageRatio(data);
+    const ratio = cachedRatio(src, data);
     if (ratio) ratios.set(src, ratio);
   }
   return { avatar, images, measure: await loadMeasure(), ratio: (src: string) => ratios.get(src) };

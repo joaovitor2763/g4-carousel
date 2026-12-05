@@ -25,6 +25,8 @@ test/          vitest: núcleo, API e MCP
 
 ## Regras
 
+- O Node executa `src/` sem build: só sintaxe TypeScript apagável (sem `enum`, sem propriedade no construtor, sem JSX fora de `web/`). Imports locais levam a extensão `.ts`.
+- Antes de acrescentar uma dependência, confira se Node ou a plataforma já resolvem.
 - Uma regra nova de layout ou de conteúdo entra em `src/core/`, para que as quatro entradas mudem juntas.
 - Um campo novo no schema tem descrição (`.describe`), porque o JSON Schema é o manual dos agentes.
 - Schemas de patch (`ops.ts`) não têm valor padrão. Um padrão no patch sobrescreve o campo que o pedido não mandou.

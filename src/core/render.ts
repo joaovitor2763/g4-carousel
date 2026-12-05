@@ -1,11 +1,10 @@
 import { Resvg } from "@resvg/resvg-js";
-import JSZip from "jszip";
-import { PDFDocument } from "pdf-lib";
 import { createElement } from "react";
 import satori from "satori";
 import { loadFonts, resolveAssets, type ResolveOptions } from "./assets.ts";
 import { lintCarousel } from "./fit.ts";
-import { SlideView, type Assets } from "./layout.tsx";
+import { SlideView, type Assets } from "./layout.ts";
+import { pdfFromRasters, zipStore, type Raster } from "./pack.ts";
 import { FORMATS, parseCarousel, type Carousel, type Format } from "./schema.ts";
 
 export type OutputKind = "png" | "zip" | "pdf" | "svg";
@@ -21,13 +20,17 @@ export async function renderSlideSvg(carousel: Carousel, index: number, assets: 
   return satori(createElement(SlideView, { carousel, slide, index, assets }) as never, { width, height, fonts: await loadFonts() });
 }
 
-export function svgToPng(svg: string, width: number) {
-  return new Resvg(svg, { fitTo: { mode: "width", value: width }, font: { loadSystemFonts: false } }).render().asPng();
+function rasterize(svg: string, width: number) {
+  return new Resvg(svg, { fitTo: { mode: "width", value: width }, font: { loadSystemFonts: false } }).render();
 }
 
-export type Rendered = { carousel: Carousel; slides: { index: number; id: string; svg: string; png?: Uint8Array }[]; warnings: ReturnType<typeof lintCarousel> };
+export function svgToPng(svg: string, width: number) {
+  return rasterize(svg, width).asPng();
+}
 
-export async function renderCarousel(input: unknown, options: ResolveOptions & { format?: Format; png?: boolean; only?: number[] } = {}): Promise<Rendered> {
+export type Rendered = { carousel: Carousel; slides: { index: number; id: string; svg: string; png?: Uint8Array; raster?: Raster }[]; warnings: ReturnType<typeof lintCarousel> };
+
+export async function renderCarousel(input: unknown, options: ResolveOptions & { format?: Format; png?: boolean; raster?: boolean; only?: number[]; lint?: boolean } = {}): Promise<Rendered> {
   const carousel = withFormat(parseCarousel(input), options.format);
   const assets = await resolveAssets(carousel, options);
   const { width } = FORMATS[carousel.format];
@@ -35,10 +38,17 @@ export async function renderCarousel(input: unknown, options: ResolveOptions & {
   const slides = await Promise.all(
     indexes.map(async (index) => {
       const svg = await renderSlideSvg(carousel, index, assets);
-      return { index, id: carousel.slides[index]!.id!, svg, png: options.png ? new Uint8Array(svgToPng(svg, width)) : undefined };
+      const image = options.png || options.raster ? rasterize(svg, width) : undefined;
+      return {
+        index,
+        id: carousel.slides[index]!.id!,
+        svg,
+        png: image && options.png ? new Uint8Array(image.asPng()) : undefined,
+        raster: image && options.raster ? { data: image.pixels, width: image.width, height: image.height } : undefined,
+      };
     }),
   );
-  return { carousel, slides, warnings: lintCarousel(carousel, assets) };
+  return { carousel, slides, warnings: options.lint === false ? [] : lintCarousel(carousel, assets) };
 }
 
 export function slideFileName(carousel: Carousel, index: number) {
@@ -46,20 +56,18 @@ export function slideFileName(carousel: Carousel, index: number) {
   return `${String(index + 1).padStart(2, "0")}-${width}x${height}.png`;
 }
 
-export async function toZip(rendered: Rendered) {
-  const zip = new JSZip();
-  for (const slide of rendered.slides) zip.file(slideFileName(rendered.carousel, slide.index), slide.png!);
-  return zip.generateAsync({ type: "uint8array", compression: "STORE" });
+export function pngFiles(rendered: Rendered) {
+  return rendered.slides.map((slide) => ({ name: slideFileName(rendered.carousel, slide.index), bytes: slide.png! }));
 }
 
-export async function toPdf(rendered: Rendered) {
-  const pdf = await PDFDocument.create();
-  pdf.setTitle(rendered.carousel.title);
-  pdf.setCreator("g4-carousel");
-  const { width, height } = FORMATS[rendered.carousel.format];
-  for (const slide of rendered.slides) {
-    const image = await pdf.embedPng(slide.png!);
-    pdf.addPage([width, height]).drawImage(image, { x: 0, y: 0, width, height });
-  }
-  return pdf.save();
+export function toZip(rendered: Rendered) {
+  return zipStore(pngFiles(rendered));
+}
+
+export function toPdf(rendered: Rendered) {
+  return pdfFromRasters(
+    rendered.slides.map((slide) => slide.raster!),
+    FORMATS[rendered.carousel.format],
+    rendered.carousel.title,
+  );
 }

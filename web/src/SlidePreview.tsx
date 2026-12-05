@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { FORMATS, type Carousel } from "../../src/core/schema.ts";
+import { FORMATS } from "../../src/core/formats.ts";
+import type { Carousel } from "../../src/core/schema.ts";
 import { api } from "./api";
 
+const CACHE_LIMIT = 240;
 const cache = new Map<string, string>();
+const pending = new Map<string, Promise<string>>();
 
 function previewKey(carousel: Carousel, index: number) {
   const { slides, updatedAt, createdAt, title, ...rest } = carousel;
@@ -10,11 +13,27 @@ function previewKey(carousel: Carousel, index: number) {
   return JSON.stringify({ rest, slide: slides[index], index, total: slides.length, shared });
 }
 
+function load(key: string, carousel: Carousel, index: number) {
+  const cached = cache.get(key);
+  if (cached) return Promise.resolve(cached);
+  let request = pending.get(key);
+  if (!request) {
+    request = api
+      .preview(carousel, index + 1)
+      .then((svg) => {
+        const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+        cache.set(key, url);
+        if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
+        return url;
+      })
+      .finally(() => pending.delete(key));
+    pending.set(key, request);
+  }
+  return request;
+}
+
 export async function primePreview(carousel: Carousel, index: number) {
-  const key = previewKey(carousel, index);
-  if (cache.has(key)) return;
-  const svg = await api.preview(carousel, index + 1, new AbortController().signal);
-  cache.set(key, URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })));
+  await load(previewKey(carousel, index), carousel, index);
 }
 
 export function SlidePreview({ carousel, index, className = "", fill, cover }: { carousel: Carousel; index: number; className?: string; fill?: boolean; cover?: boolean }) {
@@ -34,23 +53,20 @@ export function SlidePreview({ carousel, index, className = "", fill, cover }: {
       show(cached);
       return;
     }
-    const controller = new AbortController();
+    let live = true;
     const timer = window.setTimeout(() => {
-      api.preview(carousel, index + 1, controller.signal).then(
-        (svg) => {
-          const next = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-          cache.set(key, next);
+      load(key, carousel, index).then(
+        (next) => {
+          if (!live) return;
           setFailed(false);
           show(next);
         },
-        (error: Error) => {
-          if (error.name !== "AbortError") setFailed(true);
-        },
+        () => live && setFailed(true),
       );
     }, 250);
     return () => {
+      live = false;
       window.clearTimeout(timer);
-      controller.abort();
     };
   }, [key, carousel, index]);
 

@@ -3,12 +3,12 @@ import path from "node:path";
 import { imageMime, resolveAssets } from "./core/assets.ts";
 import { fitSlide, lintCarousel, type Warning } from "./core/fit.ts";
 import { applyOperations } from "./core/ops.ts";
-import { renderCarousel, slideFileName, toPdf, toZip, type OutputKind } from "./core/render.ts";
+import type { OutputKind, Rendered } from "./core/render.ts";
 import { CarouselError, FORMATS, parseCarousel, type Carousel, type Format } from "./core/schema.ts";
 import type { Store } from "./store/files.ts";
 
 export type RenderRequest = { kind: OutputKind; format?: Format; slide?: number; allowFiles?: boolean; baseDir?: string };
-export type RenderResult = { bytes: Uint8Array; mime: string; filename: string; warnings: Awaited<ReturnType<typeof renderCarousel>>["warnings"] };
+export type RenderResult = { bytes: Uint8Array; mime: string; filename: string; warnings: Rendered["warnings"] };
 
 const MIME: Record<OutputKind, string> = { png: "image/png", zip: "application/zip", pdf: "application/pdf", svg: "image/svg+xml" };
 
@@ -59,9 +59,12 @@ export function createService(store: Store) {
     if (single && request.slide === undefined) throw new CarouselError("Escolha o slide (slide = 1, 2, …) para PNG ou SVG. Para todos, use zip ou pdf.");
     const index = request.slide !== undefined ? request.slide - 1 : undefined;
     if (index !== undefined && !carousel.slides[index]) throw new CarouselError(`O slide ${request.slide} não existe: o carrossel tem ${carousel.slides.length}.`);
+    const { renderCarousel, slideFileName, toPdf, toZip } = await import("./core/render.ts");
     const rendered = await renderCarousel(carousel, {
       format: request.format,
-      png: request.kind !== "svg",
+      png: request.kind === "png" || request.kind === "zip",
+      raster: request.kind === "pdf",
+      lint: request.kind !== "svg",
       only: index !== undefined ? [index] : undefined,
       allowFiles: request.allowFiles,
       baseDir: request.baseDir,
@@ -98,9 +101,16 @@ export function createService(store: Store) {
     };
   }
 
+  async function renderPngs(input: Carousel | unknown, request: Omit<RenderRequest, "kind" | "slide">) {
+    const { renderCarousel, pngFiles } = await import("./core/render.ts");
+    const rendered = await renderCarousel(parseCarousel(input), { format: request.format, png: true, allowFiles: request.allowFiles, baseDir: request.baseDir, resolveAsset: store.resolveAsset });
+    return { files: pngFiles(rendered), warnings: rendered.warnings };
+  }
+
   return {
     store,
     render,
+    renderPngs,
     inspect,
     list: () => store.list(),
     get: (id: string) => store.get(id),

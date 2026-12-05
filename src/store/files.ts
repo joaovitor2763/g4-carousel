@@ -6,6 +6,7 @@ import { CarouselError, parseCarousel, type Carousel } from "../core/schema.ts";
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 const MIME: Record<string, string> = Object.fromEntries(Object.entries(EXT).map(([mime, ext]) => [ext, mime]));
+const RESOLVED_LIMIT = 64 * 1024 * 1024;
 const ASSET = /^asset:([a-f0-9]{64}\.(png|jpg|webp|gif))$/;
 const ID = /^[a-z0-9-]{6,40}$/;
 
@@ -18,6 +19,8 @@ export function dataDir() {
 export function createStore(root = dataDir()) {
   const carousels = path.join(root, "carousels");
   const assets = path.join(root, "assets");
+  const resolved = new Map<string, string>();
+  let resolvedBytes = 0;
   const file = (id: string) => {
     if (!ID.test(id)) throw new CarouselError(`Id inválido: ${id}`);
     return path.join(carousels, `${id}.json`);
@@ -78,7 +81,7 @@ export function createStore(root = dataDir()) {
           .map(async (name) => {
             try {
               const c = await get(name.slice(0, -5));
-              return <Summary>{ id: c.id!, title: c.title, slides: c.slides.length, style: c.style, format: c.format, theme: c.theme, updatedAt: c.updatedAt };
+              return { id: c.id!, title: c.title, slides: c.slides.length, style: c.style, format: c.format, theme: c.theme, updatedAt: c.updatedAt } satisfies Summary;
             } catch {
               return undefined;
             }
@@ -103,10 +106,24 @@ export function createStore(root = dataDir()) {
     async resolveAsset(src: string) {
       const match = ASSET.exec(src);
       if (!match) return undefined;
+      const cached = resolved.get(src);
+      if (cached) {
+        resolved.delete(src);
+        resolved.set(src, cached);
+        return cached;
+      }
       const bytes = await readFile(path.join(assets, match[1]!)).catch(() => {
         throw new CarouselError(`Imagem ${src} não existe neste servidor.`);
       });
-      return `data:${MIME[match[2]!]};base64,${bytes.toString("base64")}`;
+      const uri = `data:${MIME[match[2]!]};base64,${bytes.toString("base64")}`;
+      resolved.set(src, uri);
+      resolvedBytes += uri.length;
+      for (const [key, value] of resolved) {
+        if (resolvedBytes <= RESOLVED_LIMIT) break;
+        resolved.delete(key);
+        resolvedBytes -= value.length;
+      }
+      return uri;
     },
   };
 }

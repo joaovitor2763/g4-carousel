@@ -1,0 +1,7 @@
+export const FORMATS = {
+  portrait: { width: 1080, height: 1350, label: "Instagram 4:5" },
+  square: { width: 1080, height: 1080, label: "Quadrado 1:1" },
+  tall: { width: 1080, height: 1440, label: "Retrato 3:4" },
+} as const;
+
+export const EXAMPLE_AVATAR = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAiIGhlaWdodD0iMTYwIiB2aWV3Qm94PSIwIDAgMTYwIDE2MCI+PGRlZnM+PHJhZGlhbEdyYWRpZW50IGlkPSJnIiBjeD0iMC4yOCIgY3k9IjEuMDUiIHI9IjEuMjUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iI0ZGREQ1NSIvPjxzdG9wIG9mZnNldD0iMC4xMiIgc3RvcC1jb2xvcj0iI0ZGREQ1NSIvPjxzdG9wIG9mZnNldD0iMC40NSIgc3RvcC1jb2xvcj0iI0ZGNTQzRSIvPjxzdG9wIG9mZnNldD0iMC43IiBzdG9wLWNvbG9yPSIjQzgzN0FCIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUI0RkUwIi8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjE2MCIgaGVpZ2h0PSIxNjAiIGZpbGw9InVybCgjZykiLz48cmVjdCB4PSIzOCIgeT0iMzgiIHdpZHRoPSI4NCIgaGVpZ2h0PSI4NCIgcng9IjI0IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iOSIvPjxjaXJjbGUgY3g9IjgwIiBjeT0iODAiIHI9IjE5IiBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iOSIvPjxjaXJjbGUgY3g9IjEwNCIgY3k9IjU2IiByPSI1LjUiIGZpbGw9IiNmZmYiLz48L3N2Zz4=";

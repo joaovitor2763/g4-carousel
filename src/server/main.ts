@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
+import { EXAMPLE } from "../core/schema.ts";
 import { createService } from "../service.ts";
 import { createStore } from "../store/files.ts";
 import { createApp } from "./app.ts";
@@ -19,4 +20,5 @@ if (existsSync(web)) {
 
 serve({ fetch: app.fetch, port, hostname: process.env.HOST ?? "127.0.0.1" }, (info) => {
   console.log(`g4-carousel: http://${info.address}:${info.port} (dados em ${store.root})`);
+  void import("../core/render.ts").then(({ renderCarousel }) => renderCarousel(EXAMPLE, { only: [0], lint: false })).catch(() => undefined);
 });

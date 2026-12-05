@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
-import { FORMATS, type Carousel } from "../../src/core/schema.ts";
+import { FORMATS } from "../../src/core/formats.ts";
+import type { Carousel } from "../../src/core/schema.ts";
 import { SlidePreview } from "./SlidePreview";
 import { cx, IconButton } from "./ui";
 

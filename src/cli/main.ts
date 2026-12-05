@@ -1,7 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import JSZip from "jszip";
 import { z } from "zod";
 import { OperationSchema } from "../core/ops.ts";
 import { FORMAT_NAMES, carouselJsonSchema, CarouselError, EXAMPLE, NOTES_EXAMPLE, parseCarousel } from "../core/schema.ts";
@@ -50,11 +49,10 @@ async function writeOutput(input: unknown, values: { kind?: string; format?: str
   await mkdir(out, { recursive: true });
   const files: string[] = [];
   if (kind === "png" && slide === undefined) {
-    const result = await service.render(input, { kind: "zip", format, allowFiles: true, baseDir });
-    const zip = await JSZip.loadAsync(result.bytes);
-    for (const name of Object.keys(zip.files).sort()) {
+    const result = await service.renderPngs(input, { format, allowFiles: true, baseDir });
+    for (const { name, bytes } of result.files) {
       const target = path.join(out, name);
-      await writeFile(target, await zip.files[name]!.async("uint8array"));
+      await writeFile(target, bytes);
       files.push(target);
     }
     return { files, warnings: result.warnings };

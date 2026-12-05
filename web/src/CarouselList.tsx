@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Copy, MoreHorizontal, NotebookPen, Plus, RotateCw, Terminal, Trash2 } from "lucide-react";
-import { EXAMPLE_AVATAR, type CarouselInput } from "../../src/core/schema.ts";
+import { EXAMPLE_AVATAR } from "../../src/core/formats.ts";
+import type { CarouselInput } from "../../src/core/schema.ts";
 import type { Summary } from "../../src/store/files.ts";
 import { api } from "./api";
 import { beforeNavigate, navigate } from "./router";

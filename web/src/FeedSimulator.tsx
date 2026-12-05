@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BadgeCheck, BarChart2, Bookmark, ChevronLeft, ChevronRight, Heart, MessageCircle, MoreHorizontal, Repeat2, Send, Share } from "lucide-react";
-import { FORMATS, type Carousel } from "../../src/core/schema.ts";
+import { FORMATS } from "../../src/core/formats.ts";
+import type { Carousel } from "../../src/core/schema.ts";
 import { assetUrl } from "./api";
 import { SlidePreview } from "./SlidePreview";
 import { cx } from "./ui";

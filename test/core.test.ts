@@ -1,4 +1,3 @@
-import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { loadMeasure } from "../src/core/assets.ts";
 import { fitSlide, lintCarousel } from "../src/core/fit.ts";
@@ -163,10 +162,17 @@ describe("rendering", () => {
   });
 
   it("writes one PDF page per slide", async () => {
-    const rendered = await renderCarousel(EXAMPLE, { png: true });
-    const pdf = await PDFDocument.load(await toPdf(rendered));
-    expect(pdf.getPageCount()).toBe(2);
-    expect(pdf.getPage(0).getSize()).toEqual({ width: 1080, height: 1350 });
+    const rendered = await renderCarousel({ ...EXAMPLE, title: "Título é ção" }, { raster: true });
+    const pdf = Buffer.from(toPdf(rendered)).toString("latin1");
+    expect(pdf.startsWith("%PDF-1.7")).toBe(true);
+    expect(pdf.match(/\/Type\/Page\//g)).toHaveLength(2);
+    expect(pdf).toContain("/MediaBox[0 0 1080 1350]");
+    expect(pdf).toContain("/Width 1080/Height 1350");
+    const start = pdf.lastIndexOf("\nxref\n") + 1;
+    const xref = pdf.slice(start);
+    const offsets = [...xref.matchAll(/^(\d{10}) 00000 n $/gm)].map((m) => Number(m[1]));
+    offsets.forEach((offset, i) => expect(pdf.startsWith(`${i + 1} 0 obj`, offset)).toBe(true));
+    expect(Number(/startxref\n(\d+)/.exec(pdf)![1])).toBe(start);
   });
 });
 

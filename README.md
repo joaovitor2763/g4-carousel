@@ -222,16 +222,18 @@ flowchart LR
   S --> O[ops.ts: operações]
   S --> F[store/files.ts: data/]
   S --> R[render.ts]
-  R --> L[layout.tsx + fit.ts]
+  R --> L[layout.ts + fit.ts]
   L --> SA[Satori → SVG]
   SA --> RV[resvg → PNG]
-  RV --> P[pdf-lib → PDF / JSZip → ZIP]
+  RV --> P[pack.ts → PDF e ZIP]
 ```
 
 - `src/core/` não depende do servidor: schema, texto, medida, layout e render.
 - O editor desenha a prévia pelo mesmo render do servidor (`POST /api/preview`, SVG). A prévia e o PNG exportado são iguais.
-- As cores dos slides imitam o post e a nota (`layout.tsx`, `PALETTES` e `NOTE_PALETTES`).
+- As cores dos slides imitam o post e a nota (`layout.ts`, `PALETTES` e `NOTE_PALETTES`).
 - O editor tem visual próprio: componentes em `web/src/ui.tsx` e tokens em `web/src/index.css` (claro e escuro).
+- O Node roda o TypeScript de `src/` direto, sem build nem loader. O `tsconfig` liga `erasableSyntaxOnly` para manter isso.
+- PDF e ZIP saem de `src/core/pack.ts`, sem biblioteca. A fonte Inter fica em `fonts/` (licença OFL).
 - A API só aceita pedidos com `Host` local (`localhost`, `127.0.0.1`) e corpo `application/json`. Para outro nome de host, use `ALLOWED_HOSTS`.
 
 ## Limites conhecidos

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Download, FileText, Image as ImageIcon, NotebookPen, Palette, PenLine, Smartphone, Type, UserRound } from "lucide-react";
-import { FORMATS, type Carousel, type Slide } from "../../src/core/schema.ts";
+import { FORMATS } from "../../src/core/formats.ts";
+import type { Carousel, Slide } from "../../src/core/schema.ts";
 import { exportUrl } from "./api";
 import { FeedPanel, FORMAT_OPTIONS, NoteTab, ProfileTab, StyleTab } from "./EditorPanels";
 import { FeedSimulator, type DeviceTheme, type Platform } from "./FeedSimulator";

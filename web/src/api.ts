@@ -4,11 +4,10 @@ import type { Summary } from "../../src/store/files.ts";
 export type Warning = { slide: number; slideId: string; message: string };
 
 export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly issues: string[] = [],
-  ) {
+  readonly issues: string[];
+  constructor(message: string, issues: string[] = []) {
     super(message);
+    this.issues = issues;
   }
 }
 
@@ -30,7 +29,7 @@ export const api = {
   create: (input: CarouselInput) => call<{ carousel: Carousel; warnings: Warning[] }>("/api/carousels", json("POST", input)),
   save: (carousel: Carousel) => call<{ carousel: Carousel; warnings: Warning[] }>(`/api/carousels/${carousel.id}`, json("PUT", carousel)),
   remove: (id: string) => call<void>(`/api/carousels/${id}`, { method: "DELETE" }),
-  preview: (carousel: Carousel, slide: number, signal: AbortSignal) => call<string>("/api/preview", { ...json("POST", { carousel, slide }), signal }),
+  preview: (carousel: Carousel, slide: number) => call<string>("/api/preview", json("POST", { carousel, slide })),
   upload: (file: File) => call<{ src: string }>("/api/assets", { method: "POST", headers: { "content-type": file.type }, body: file }).then((r) => r.src),
 };
 
