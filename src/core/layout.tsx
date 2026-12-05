@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { contentBox, fitSlide, LAYOUT, NOTES, type FitEnv } from "./fit.ts";
+import { breakLongTokens, contentBox, fitSlide, LAYOUT, NOTES, type FitEnv, type Measure } from "./fit.ts";
 import { FORMATS, type Carousel, type Slide } from "./schema.ts";
 import { lineTokens, parseBlocks, typography } from "./text.ts";
 
@@ -79,7 +79,7 @@ function withAlpha(hex: string, alpha: number) {
 
 type BodyColors = { text: string; accent: string; highlightText?: string; highlightBackground: string };
 
-function Body({ text, base, colors, style }: { text: string; base: number; colors: BodyColors; style: Carousel["style"] }) {
+function Body({ text, base, colors, style, width, measure }: { text: string; base: number; colors: BodyColors; style: Carousel["style"]; width: number; measure: Measure }) {
   const blocks = parseBlocks(text);
   return (
     <div style={{ display: "flex", flexDirection: "column", width: "100%", color: colors.text, letterSpacing: -0.2 }}>
@@ -90,7 +90,7 @@ function Body({ text, base, colors, style }: { text: string; base: number; color
             {line.length === 0 ? (
               <span> </span>
             ) : (
-              lineTokens(line).map((token, t) => (
+              breakLongTokens(lineTokens(line), type.size, width - type.indent, measure).map((token, t) => (
                 <span
                   key={t}
                   style={{
@@ -162,7 +162,7 @@ function PostSlide({ carousel, slide, index, assets }: SlideProps) {
     >
       {slide.showHeader && <Header carousel={carousel} avatar={assets.avatar} />}
       {slide.image?.position === "above" && image}
-      {hasText && <Body text={slide.text} base={fit.fontSize} colors={colors} style="post" />}
+      {hasText && <Body text={slide.text} base={fit.fontSize} colors={colors} style="post" width={contentBox(carousel).width} measure={assets.measure} />}
       {slide.image?.position !== "above" && image}
       {carousel.pageNumber && (
         <div style={{ display: "flex", position: "absolute", right: LAYOUT.padding, bottom: LAYOUT.padding - 8, fontSize: 28, color: palette.muted }}>
@@ -245,7 +245,7 @@ function NotesSlide({ carousel, slide, index, assets }: SlideProps) {
         }}
       >
         {slide.image?.position === "above" && image}
-        {hasText && <Body text={slide.text} base={fit.fontSize} colors={colors} style="notes" />}
+        {hasText && <Body text={slide.text} base={fit.fontSize} colors={colors} style="notes" width={box.width} measure={assets.measure} />}
         {slide.image?.position !== "above" && image}
       </div>
       {notes.controls && (

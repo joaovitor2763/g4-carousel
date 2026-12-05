@@ -1,7 +1,7 @@
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { OperationSchema } from "../core/ops.ts";
-import { FORMAT_NAMES, carouselJsonSchema, CarouselError, parseCarousel } from "../core/schema.ts";
+import { FORMAT_NAMES, FORMATS, carouselJsonSchema, CarouselError, parseCarousel } from "../core/schema.ts";
 import type { RenderRequest, Service } from "../service.ts";
 
 const RenderQuery = z.object({
@@ -16,21 +16,34 @@ function renderRequest(c: Context): RenderRequest {
   return parsed.data;
 }
 
-async function body(c: Context) {
-  try {
-    return await c.req.json();
-  } catch {
+async function body(c: Context): Promise<Record<string, unknown>> {
+  if (c.req.header("content-type")?.split(";")[0]?.trim() !== "application/json") throw new CarouselError("Envie o corpo com content-type: application/json.");
+  const value: unknown = await c.req.json().catch(() => {
     throw new CarouselError("O corpo precisa ser JSON.");
-  }
+  });
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new CarouselError("O corpo precisa ser um objeto JSON.");
+  return value as Record<string, unknown>;
 }
 
-export function createApp(service: Service) {
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+function hostName(host: string) {
+  return host.startsWith("[") ? host.slice(0, host.indexOf("]") + 1) : host.split(":")[0]!;
+}
+
+export function createApp(service: Service, options: { allowedHosts?: string[] } = {}) {
   const app = new Hono();
+  const allowed = new Set([...LOCAL_HOSTS, ...(options.allowedHosts ?? [])]);
+
+  app.use("/api/*", async (c, next) => {
+    const host = c.req.header("host");
+    if (host && !allowed.has(hostName(host))) return c.json({ error: "Host não permitido." }, 403);
+    await next();
+  });
 
   app.onError((error, c) => {
     if (error instanceof CarouselError) {
-      const status = /não existe/.test(error.message) ? 404 : 400;
-      return c.json({ error: error.message, issues: error.issues }, status);
+      return c.json({ error: error.message, issues: error.issues }, error.status);
     }
     console.error(error);
     return c.json({ error: "Erro interno ao processar o carrossel." }, 500);
@@ -42,8 +55,8 @@ export function createApp(service: Service) {
     c.json({
       carousel: carouselJsonSchema(),
       operation: z.toJSONSchema(OperationSchema, { io: "input" }),
-      text: "Texto do slide: **negrito**; linha em branco separa parágrafos; quebra simples mantém a linha.",
-      formats: { portrait: "1080x1350", square: "1080x1080" },
+      text: "Marcação: **negrito**, ==destaque==, # título, ## 01 seção, ### subtítulo, - item; linha em branco separa parágrafos.",
+      formats: Object.fromEntries(Object.entries(FORMATS).map(([name, size]) => [name, `${size.width}x${size.height}`])),
     }),
   );
 
@@ -51,7 +64,7 @@ export function createApp(service: Service) {
 
   app.post("/api/carousels", async (c) => {
     const carousel = await service.create(await body(c));
-    return c.json(await service.inspect(carousel).then((report) => ({ carousel, warnings: report.warnings })), 201);
+    return c.json({ carousel, warnings: await service.warnings(carousel) }, 201);
   });
 
   app.get("/api/carousels/:id", async (c) => c.json({ carousel: await service.get(c.req.param("id")) }));
@@ -60,13 +73,13 @@ export function createApp(service: Service) {
 
   app.put("/api/carousels/:id", async (c) => {
     const carousel = await service.replace(c.req.param("id"), await body(c));
-    return c.json({ carousel, warnings: (await service.inspect(carousel)).warnings });
+    return c.json({ carousel, warnings: await service.warnings(carousel) });
   });
 
   app.patch("/api/carousels/:id", async (c) => {
-    const input = (await body(c)) as { ops?: unknown[] };
-    const carousel = await service.edit(c.req.param("id"), input.ops ?? []);
-    return c.json({ carousel, warnings: (await service.inspect(carousel)).warnings });
+    const { ops } = await body(c);
+    const carousel = await service.edit(c.req.param("id"), Array.isArray(ops) ? ops : []);
+    return c.json({ carousel, warnings: await service.warnings(carousel) });
   });
 
   app.delete("/api/carousels/:id", async (c) => {
@@ -86,9 +99,9 @@ export function createApp(service: Service) {
   app.post("/api/render", async (c) => send(c, await service.render(await body(c), renderRequest(c))));
 
   app.post("/api/preview", async (c) => {
-    const input = (await body(c)) as { carousel: unknown; slide: number };
+    const input = await body(c);
     const carousel = parseCarousel(input.carousel);
-    const result = await service.render(carousel, { kind: "svg", slide: input.slide });
+    const result = await service.render(carousel, { kind: "svg", slide: typeof input.slide === "number" ? input.slide : 1 });
     return c.body(new TextDecoder().decode(result.bytes), 200, { "content-type": "image/svg+xml" });
   });
 

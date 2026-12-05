@@ -1,5 +1,7 @@
-import { resolveAssets } from "./core/assets.ts";
-import { fitSlide, lintCarousel } from "./core/fit.ts";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { imageMime, resolveAssets } from "./core/assets.ts";
+import { fitSlide, lintCarousel, type Warning } from "./core/fit.ts";
 import { applyOperations } from "./core/ops.ts";
 import { renderCarousel, slideFileName, toPdf, toZip, type OutputKind } from "./core/render.ts";
 import { CarouselError, FORMATS, parseCarousel, type Carousel, type Format } from "./core/schema.ts";
@@ -14,7 +16,43 @@ function slug(text: string) {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "carrossel";
 }
 
+export type LocalFiles = { baseDir: string };
+
+const isLocalPath = (src: string) => !/^(data:|https?:\/\/|asset:)/i.test(src);
+
 export function createService(store: Store) {
+  async function importLocalImages(carousel: Carousel, files?: LocalFiles): Promise<Carousel> {
+    if (!files) return carousel;
+    const imported = new Map<string, Promise<string>>();
+    const toAsset = (src: string) => {
+      if (!isLocalPath(src)) return Promise.resolve(src);
+      if (!imported.has(src)) {
+        const file = path.resolve(files.baseDir, src);
+        imported.set(
+          src,
+          readFile(file)
+            .catch(() => {
+              throw new CarouselError(`Arquivo de imagem não encontrado: ${file}`);
+            })
+            .then((bytes) => store.putAsset(new Uint8Array(bytes), imageMime(bytes, file))),
+        );
+      }
+      return imported.get(src)!;
+    };
+    const slides = await Promise.all(carousel.slides.map(async (slide) => (slide.image ? { ...slide, image: { ...slide.image, src: await toAsset(slide.image.src) } } : slide)));
+    const avatar = carousel.profile.avatar ? await toAsset(carousel.profile.avatar) : undefined;
+    return { ...carousel, slides, profile: { ...carousel.profile, avatar } };
+  }
+
+  async function warnings(carousel: Carousel, options: { allowFiles?: boolean } = {}): Promise<Warning[]> {
+    try {
+      return (await inspect(carousel, options)).warnings;
+    } catch (error) {
+      if (error instanceof CarouselError) return [{ slide: 0, slideId: "", message: error.message }];
+      throw error;
+    }
+  }
+
   async function render(input: Carousel | unknown, request: RenderRequest): Promise<RenderResult> {
     const single = request.kind === "png" || request.kind === "svg";
     const carousel = parseCarousel(input);
@@ -66,12 +104,17 @@ export function createService(store: Store) {
     inspect,
     list: () => store.list(),
     get: (id: string) => store.get(id),
-    create: (input: unknown) => store.create(input),
-    replace: (id: string, input: unknown) => store.replace(id, input),
+    warnings,
+    async create(input: unknown, files?: LocalFiles) {
+      return store.create(await importLocalImages(parseCarousel(input), files));
+    },
+    async replace(id: string, input: unknown, files?: LocalFiles) {
+      return store.replace(id, await importLocalImages(parseCarousel(input), files));
+    },
     remove: (id: string) => store.remove(id),
-    async edit(id: string, ops: unknown[]) {
+    async edit(id: string, ops: unknown[], files?: LocalFiles) {
       if (!Array.isArray(ops) || ops.length === 0) throw new CarouselError("Envie ops: uma lista com pelo menos uma operação.");
-      return store.save(applyOperations(await store.get(id), ops));
+      return store.update(id, (current) => importLocalImages(applyOperations(current, ops), files));
     },
   };
 }

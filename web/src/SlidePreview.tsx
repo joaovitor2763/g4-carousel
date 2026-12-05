@@ -1,16 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { Skeleton } from "@g4ai/ds";
-import type { Carousel } from "../../src/core/schema.ts";
+import { FORMATS, type Carousel } from "../../src/core/schema.ts";
 import { api } from "./api";
 
 const cache = new Map<string, string>();
 
-export function SlidePreview({ carousel, index, className }: { carousel: Carousel; index: number; className?: string }) {
-  const slide = carousel.slides[index]!;
-  const key = useMemo(() => {
-    const { slides, updatedAt, createdAt, title, ...rest } = carousel;
-    return JSON.stringify({ rest, slide, index, total: slides.length });
-  }, [carousel, slide, index]);
+function previewKey(carousel: Carousel, index: number) {
+  const { slides, updatedAt, createdAt, title, ...rest } = carousel;
+  const shared = carousel.style === "notes" ? slides.map((s) => [s.text, s.textSize, s.image?.src]) : undefined;
+  return JSON.stringify({ rest, slide: slides[index], index, total: slides.length, shared });
+}
+
+export function SlidePreview({ carousel, index, className = "" }: { carousel: Carousel; index: number; className?: string }) {
+  const key = useMemo(() => previewKey(carousel, index), [carousel, index]);
   const [url, setUrl] = useState<string | undefined>(() => cache.get(key));
   const [failed, setFailed] = useState(false);
 
@@ -40,15 +41,15 @@ export function SlidePreview({ carousel, index, className }: { carousel: Carouse
     };
   }, [key, carousel, index]);
 
-  const ratio = carousel.format === "portrait" ? "aspect-[4/5]" : "aspect-square";
+  const { width, height } = FORMATS[carousel.format];
   return (
-    <div className={`relative overflow-hidden rounded-lg border border-line ${ratio} ${className ?? ""}`}>
+    <div className={`relative overflow-hidden ${className}`} style={{ aspectRatio: `${width} / ${height}` }}>
       {url ? (
-        <img src={url} alt={`Slide ${index + 1}`} className="absolute inset-0 size-full" />
+        <img src={url} alt={`Slide ${index + 1}`} className="absolute inset-0 size-full object-contain" />
       ) : failed ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-soft p-4 text-center text-caption text-muted">Não consegui desenhar este slide</div>
+        <div className="absolute inset-0 flex items-center justify-center bg-chip p-4 text-center text-xs text-soft">Não consegui desenhar este slide</div>
       ) : (
-        <Skeleton className="absolute inset-0 size-full" />
+        <div className="absolute inset-0 animate-pulse bg-chip" />
       )}
     </div>
   );

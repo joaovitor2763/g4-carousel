@@ -11,6 +11,7 @@ export function useCarousel(id: string) {
   const [saveError, setSaveError] = useState<string | undefined>();
   const [warnings, setWarnings] = useState<Warning[]>([]);
   const pending = useRef<Carousel | undefined>(undefined);
+  const saving = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   const inflight = useRef<Promise<void>>(Promise.resolve());
 
@@ -21,18 +22,22 @@ export function useCarousel(id: string) {
   const flush = useCallback(async () => {
     window.clearTimeout(timer.current);
     const next = pending.current;
-    pending.current = undefined;
     if (!next) return inflight.current;
+    pending.current = undefined;
+    saving.current += 1;
     setSaveState("saving");
     inflight.current = inflight.current.then(async () => {
       try {
         const result = await api.save(next);
         setWarnings(result.warnings);
         setSaveError(undefined);
-        setSaveState(pending.current ? "saving" : "saved");
+        if (saving.current === 1 && !pending.current) setSaveState("saved");
       } catch (error) {
+        pending.current ??= next;
         setSaveState("error");
         setSaveError(error instanceof ApiError ? [error.message, ...error.issues].join(" · ") : "Não consegui salvar");
+      } finally {
+        saving.current -= 1;
       }
     });
     return inflight.current;
@@ -54,7 +59,7 @@ export function useCarousel(id: string) {
 
   useEffect(() => {
     const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (pending.current) event.preventDefault();
+      if (pending.current || saving.current > 0) event.preventDefault();
     };
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);

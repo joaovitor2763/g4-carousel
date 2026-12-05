@@ -90,14 +90,14 @@ async function main() {
     case "get":
       return print(await service.get(arg1 ?? ""));
     case "create": {
-      const { value } = await readJson(arg1);
-      const saved = await service.create(value);
-      return print({ id: saved.id, warnings: (await service.inspect(saved, { allowFiles: true })).warnings });
+      const { value, baseDir } = await readJson(arg1);
+      const saved = await service.create(value, { baseDir });
+      return print({ id: saved.id, warnings: await service.warnings(saved) });
     }
     case "edit": {
-      const { value } = await readJson(arg2);
-      const saved = await service.edit(arg1 ?? "", Array.isArray(value) ? value : ((value as { ops?: unknown[] }).ops ?? []));
-      return print({ id: saved.id, warnings: (await service.inspect(saved, { allowFiles: true })).warnings });
+      const { value, baseDir } = await readJson(arg2);
+      const saved = await service.edit(arg1 ?? "", Array.isArray(value) ? value : ((value as { ops?: unknown[] }).ops ?? []), { baseDir });
+      return print({ id: saved.id, warnings: await service.warnings(saved) });
     }
     case "delete":
       await service.remove(arg1 ?? "");

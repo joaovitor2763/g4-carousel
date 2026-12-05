@@ -62,10 +62,26 @@ export function contentBox(carousel: Carousel): ContentBox {
   return { left: LAYOUT.padding, top: LAYOUT.padding, width: width - LAYOUT.padding * 2, height: height - LAYOUT.padding * 2 - bottom };
 }
 
+export function breakLongTokens<T extends { text: string; bold: boolean }>(tokens: T[], size: number, width: number, measure: Measure): T[] {
+  return tokens.flatMap((token) => {
+    if (measure(token.text, size, token.bold) <= width) return [token];
+    const parts: T[] = [];
+    let current = "";
+    for (const char of token.text) {
+      if (current && measure(current + char, size, token.bold) > width) {
+        parts.push({ ...token, text: current });
+        current = char;
+      } else current += char;
+    }
+    if (current) parts.push({ ...token, text: current });
+    return parts;
+  });
+}
+
 function wrapRows(tokens: ReturnType<typeof lineTokens>, size: number, width: number, measure: Measure) {
   let used = 0;
   let rows = 1;
-  for (const token of tokens) {
+  for (const token of breakLongTokens(tokens, size, width, measure)) {
     const w = measure(token.text, size, token.bold);
     if (used > 0 && used + w > width) {
       rows += 1;

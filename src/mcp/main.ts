@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import JSZip from "jszip";
@@ -9,14 +10,17 @@ import { FORMAT_NAMES, CarouselSchema, carouselJsonSchema, CarouselError, EXAMPL
 import { createService } from "../service.ts";
 import { createStore } from "../store/files.ts";
 
-const service = createService(createStore());
+const store = createStore();
+const service = createService(store);
+const LOCAL = { baseDir: process.cwd() };
+const OUT = fileURLToPath(new URL("../../out", import.meta.url));
 const server = new McpServer({ name: "g4-carousel", version: "0.1.0" });
 
 const GUIDE = `Dois estilos: post (cabeçalho de perfil + texto + imagem opcional, estilo tweet) e notes (nota de celular: botões, data, título com ==destaque==, seções numeradas e itens).
 Formatos: portrait 1080×1350 (4:5), tall 1080×1440 (3:4, o mais comum em notes), square 1080×1080.
 Fluxo: carousel_create → carousel_inspect (confira fits) → carousel_edit para ajustar → carousel_preview para ver um slide → carousel_render para exportar.
 Texto: **negrito**, ==destaque==, # título, ## 01 seção, ### subtítulo, - item; linha em branco separa parágrafos. Post: uma ideia por slide, capa curta (textSize xl). Notes: o tamanho automático é o mesmo em todos os slides.
-Imagens: URL https, data URI ou caminho de arquivo local.`;
+Imagens: URL https, data URI ou caminho absoluto de arquivo local. Ao salvar, o arquivo local vira uma cópia guardada (asset:), e o editor passa a mostrá-la.`;
 
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
 
@@ -63,8 +67,8 @@ server.registerTool(
   { title: "Criar carrossel", description: `${GUIDE}\nCria e salva um carrossel. Devolve o id e avisos (texto que não cabe etc.).`, inputSchema: { carousel: CarouselSchema.omit({ id: true, createdAt: true, updatedAt: true }) } },
   async ({ carousel }) =>
     guarded(async () => {
-      const saved = await service.create(carousel);
-      return text({ id: saved.id, slides: saved.slides.map((s) => s.id), warnings: (await service.inspect(saved, { allowFiles: true })).warnings });
+      const saved = await service.create(carousel, LOCAL);
+      return text({ id: saved.id, slides: saved.slides.map((s) => s.id), warnings: await service.warnings(saved) });
     }),
 );
 
@@ -73,8 +77,8 @@ server.registerTool(
   { title: "Substituir carrossel", description: "Troca o carrossel inteiro, mantendo o id.", inputSchema: { id: z.string(), carousel: CarouselSchema.omit({ id: true, createdAt: true, updatedAt: true }) } },
   async ({ id, carousel }) =>
     guarded(async () => {
-      const saved = await service.replace(id, carousel);
-      return text({ id: saved.id, warnings: (await service.inspect(saved, { allowFiles: true })).warnings });
+      const saved = await service.replace(id, carousel, LOCAL);
+      return text({ id: saved.id, warnings: await service.warnings(saved) });
     }),
 );
 
@@ -88,8 +92,8 @@ server.registerTool(
   },
   async ({ id, ops }) =>
     guarded(async () => {
-      const saved = await service.edit(id, ops);
-      return text({ id: saved.id, slides: saved.slides.map((s) => s.id), warnings: (await service.inspect(saved, { allowFiles: true })).warnings });
+      const saved = await service.edit(id, ops, LOCAL);
+      return text({ id: saved.id, slides: saved.slides.map((s) => s.id), warnings: await service.warnings(saved) });
     }),
 );
 
@@ -123,13 +127,13 @@ server.registerTool(
       id: z.string(),
       kind: z.enum(["png", "zip", "pdf"]).default("png"),
       format: z.enum(FORMAT_NAMES).optional().describe("Sem format, usa o do carrossel"),
-      outDir: z.string().optional().describe("Pasta de saída; padrão ./out/<id>"),
+      outDir: z.string().optional().describe("Pasta de saída, caminho absoluto; padrão out/<id> na pasta do g4-carousel"),
     },
   },
   async ({ id, kind, format, outDir }) =>
     guarded(async () => {
       const carousel = await service.get(id);
-      const dir = path.resolve(outDir ?? path.join("out", id));
+      const dir = path.resolve(outDir ?? path.join(OUT, id));
       await mkdir(dir, { recursive: true });
       const result = await service.render(carousel, { kind: kind === "png" ? "zip" : kind, format, allowFiles: true });
       const files: string[] = [];

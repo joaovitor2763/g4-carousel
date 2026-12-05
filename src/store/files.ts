@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { CarouselError, parseCarousel, type Carousel } from "../core/schema.ts";
 
 const EXT: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
@@ -11,7 +12,7 @@ const ID = /^[a-z0-9-]{6,40}$/;
 export type Summary = { id: string; title: string; slides: number; style: Carousel["style"]; format: Carousel["format"]; theme: Carousel["theme"]; updatedAt?: string };
 
 export function dataDir() {
-  return path.resolve(process.env.CAROUSEL_DATA ?? path.join(process.cwd(), "data"));
+  return path.resolve(process.env.CAROUSEL_DATA ?? fileURLToPath(new URL("../../data", import.meta.url)));
 }
 
 export function createStore(root = dataDir()) {
@@ -23,14 +24,14 @@ export function createStore(root = dataDir()) {
   };
   const write = async (target: string, data: string | Uint8Array) => {
     await mkdir(path.dirname(target), { recursive: true });
-    const temp = `${target}.${process.pid}.tmp`;
+    const temp = `${target}.${process.pid}.${randomUUID()}.tmp`;
     await writeFile(temp, data);
     await rename(temp, target);
   };
 
   async function get(id: string): Promise<Carousel> {
     const raw = await readFile(file(id), "utf8").catch(() => {
-      throw new CarouselError(`O carrossel ${id} não existe.`);
+      throw new CarouselError(`O carrossel ${id} não existe.`, [], 404);
     });
     return parseCarousel(JSON.parse(raw));
   }
@@ -43,17 +44,28 @@ export function createStore(root = dataDir()) {
     return stored;
   }
 
+  const locks = new Map<string, Promise<unknown>>();
+  function update(id: string, change: (current: Carousel) => Carousel | Promise<Carousel>): Promise<Carousel> {
+    const run = (locks.get(id) ?? Promise.resolve()).catch(() => undefined).then(async () => save(await change(await get(id))));
+    locks.set(id, run);
+    void run.finally(() => {
+      if (locks.get(id) === run) locks.delete(id);
+    }).catch(() => undefined);
+    return run;
+  }
+
   return {
     root,
     get,
     save,
+    update,
     async create(input: unknown) {
       const carousel = parseCarousel(input);
       return save({ ...carousel, id: undefined, createdAt: undefined });
     },
-    async replace(id: string, input: unknown) {
-      const current = await get(id);
-      return save({ ...parseCarousel(input), id, createdAt: current.createdAt });
+    replace(id: string, input: unknown) {
+      const next = parseCarousel(input);
+      return update(id, (current) => ({ ...next, id, createdAt: current.createdAt }));
     },
     async remove(id: string) {
       await rm(file(id), { force: true });

@@ -67,4 +67,20 @@ describe("HTTP API", () => {
     const response = await app.request("/api/render?kind=png&slide=1", json("POST", { ...EXAMPLE, slides: [{ text: "", image: { src: "/etc/passwd" } }] }));
     expect(response.status).toBe(400);
   });
+
+  it("refuses cross-site requests", async () => {
+    const plain = await app.request("/api/carousels", { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(EXAMPLE) });
+    expect(plain.status).toBe(400);
+    const foreign = await app.request("/api/carousels", { headers: { host: "evil.example:8787" } });
+    expect(foreign.status).toBe(403);
+  });
+
+  it("answers 404 only for a missing carousel", async () => {
+    const { carousel } = (await (await app.request("/api/carousels", json("POST", EXAMPLE))).json()) as { carousel: { id: string } };
+    const badSlide = await app.request(`/api/carousels/${carousel.id}`, json("PATCH", { ops: [{ op: "removeSlide", slide: "nao-existe" }] }));
+    expect(badSlide.status).toBe(400);
+    const missing = await app.request("/api/carousels/abcdef12", json("PATCH", { ops: [{ op: "removeSlide", slide: "s1" }] }));
+    expect(missing.status).toBe(404);
+    expect((await app.request("/api/preview", json("POST", null))).status).toBe(400);
+  });
 });

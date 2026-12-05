@@ -94,6 +94,7 @@ export class CarouselError extends Error {
   constructor(
     message: string,
     readonly issues: string[] = [],
+    readonly status: 400 | 404 = 400,
   ) {
     super(message);
   }

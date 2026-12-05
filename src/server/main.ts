@@ -8,7 +8,7 @@ import { createApp } from "./app.ts";
 
 const port = Number(process.env.PORT ?? 8787);
 const store = createStore();
-const app = createApp(createService(store));
+const app = createApp(createService(store), { allowedHosts: process.env.ALLOWED_HOSTS?.split(",").map((host) => host.trim()).filter(Boolean) });
 const web = path.resolve(import.meta.dirname, "../../web/dist");
 
 if (existsSync(web)) {

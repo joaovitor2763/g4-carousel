@@ -169,3 +169,17 @@ describe("rendering", () => {
     expect(pdf.getPage(0).getSize()).toEqual({ width: 1080, height: 1350 });
   });
 });
+
+describe("review regressions", () => {
+  it("keeps the other image settings when an operation changes only one", () => {
+    const carousel = parseCarousel({ ...EXAMPLE, slides: [{ id: "s1", text: "a", image: { src: PNG_1x1, fit: "cover", position: "above", rounded: false } }] });
+    const next = applyOperation(carousel, { op: "updateSlide", slide: "s1", set: { image: { caption: "Foto: Ana" } } });
+    expect(next.slides[0]!.image).toMatchObject({ src: PNG_1x1, fit: "cover", position: "above", rounded: false, caption: "Foto: Ana" });
+  });
+
+  it("wraps a word wider than the slide instead of cutting it", async () => {
+    const measure = await loadMeasure();
+    const carousel = parseCarousel({ ...EXAMPLE, slides: [{ text: "https://example.com/" + "a".repeat(120), textSize: "lg" }] });
+    expect(fitSlide(carousel, carousel.slides[0]!, measure).lines).toBeGreaterThan(1);
+  });
+});

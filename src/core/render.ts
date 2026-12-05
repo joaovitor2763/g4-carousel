@@ -38,7 +38,7 @@ export async function renderCarousel(input: unknown, options: ResolveOptions & {
       return { index, id: carousel.slides[index]!.id!, svg, png: options.png ? new Uint8Array(svgToPng(svg, width)) : undefined };
     }),
   );
-  return { carousel, slides, warnings: lintCarousel(carousel, assets.measure) };
+  return { carousel, slides, warnings: lintCarousel(carousel, assets) };
 }
 
 export function slideFileName(carousel: Carousel, index: number) {

@@ -64,6 +64,10 @@ export function loadMeasure() {
 
 export type ResolveOptions = { baseDir?: string; allowFiles?: boolean; resolveAsset?: (src: string) => Promise<string | undefined> };
 
+export function imageMime(bytes: Uint8Array, file: string) {
+  return sniff(bytes, MIME[path.extname(file).toLowerCase()] ?? "application/octet-stream");
+}
+
 function sniff(bytes: Uint8Array, fallback: string) {
   if (bytes[0] === 0x89 && bytes[1] === 0x50) return "image/png";
   if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
@@ -82,7 +86,9 @@ export async function resolveImage(src: string, options: ResolveOptions = {}): P
   const asset = await options.resolveAsset?.(src);
   if (asset) return asset;
   if (/^https?:\/\//i.test(src)) {
-    const response = await fetch(src, { signal: AbortSignal.timeout(15_000) });
+    const response = await fetch(src, { signal: AbortSignal.timeout(15_000) }).catch(() => {
+      throw new CarouselError(`Não consegui baixar a imagem: ${src}`);
+    });
     if (!response.ok) throw new CarouselError(`Não consegui baixar a imagem (${response.status}): ${src}`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     const type = response.headers.get("content-type")?.split(";")[0] ?? "";

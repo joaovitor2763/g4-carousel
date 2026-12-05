@@ -21,13 +21,23 @@ export const SettingsPatchSchema = z.object({
   pageNumber: z.boolean().optional(),
 });
 
+const ImagePatchSchema = z
+  .object({
+    src: SlideImageSchema.shape.src,
+    caption: z.string().max(120),
+    fit: z.enum(["natural", "cover"]),
+    rounded: z.boolean(),
+    position: z.enum(["below", "above"]),
+  })
+  .partial();
+
 export const SlidePatchSchema = z
   .object({
     text: z.string().max(2000),
     textSize: z.enum(TEXT_SIZES),
     align: z.enum(["top", "center"]),
     showHeader: z.boolean(),
-    image: SlideImageSchema.nullable().describe("null tira a imagem"),
+    image: ImagePatchSchema.nullable().describe("Só os campos que mudam; mantém os outros. null tira a imagem"),
   })
   .partial();
 
@@ -84,7 +94,10 @@ export function applyOperation(carousel: Carousel, input: unknown): Carousel {
       const { image, ...rest } = op.set;
       const merged = { ...current, ...defined(rest) };
       if (image === null) delete merged.image;
-      else if (image !== undefined) merged.image = image;
+      else if (image !== undefined) {
+        if (!image.src && !merged.image?.src) throw new CarouselError(`Slide ${op.slide}: a imagem nova precisa de src.`);
+        merged.image = SlideImageSchema.parse({ ...merged.image, ...defined(image) });
+      }
       next.slides[index] = merged;
       break;
     }
