@@ -31,13 +31,11 @@ export const HeaderSchema = z
   })
   .describe("O que o cabeçalho de perfil mostra em todos os slides");
 
-export const NOTES_DEFAULTS = { date: "", time: "9:41", statusBar: true, controls: true };
+export const NOTES_DEFAULTS = { date: "", controls: true };
 
 export const NotesSchema = z
   .object({
     date: z.string().max(60).default("").describe("Linha de data acima do texto, ex.: 4 de dezembro de 2026 às 7:12. Vazio esconde"),
-    time: z.string().max(8).default("9:41").describe("Hora da barra de status"),
-    statusBar: z.boolean().default(true).describe("Barra de status (hora, sinal, bateria)"),
     controls: z.boolean().default(true).describe("Botões do topo e barra de ferramentas embaixo"),
   })
   .describe("Só no estilo notes");
@@ -146,7 +144,7 @@ export const NOTES_EXAMPLE: CarouselInput = {
   format: "tall",
   theme: "dark",
   pageNumber: true,
-  notes: { date: "4 de dezembro de 2026 às 7:12", time: "7:12", statusBar: true, controls: true },
+  notes: { date: "4 de dezembro de 2026 às 7:12", controls: true },
   slides: [
     {
       align: "top",

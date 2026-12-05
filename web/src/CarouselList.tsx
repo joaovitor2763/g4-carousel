@@ -11,7 +11,7 @@ const NEW_NOTE = {
   format: "tall" as const,
   theme: "dark" as const,
   pageNumber: true,
-  notes: { date: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }), time: "9:41", statusBar: true, controls: true },
+  notes: { date: new Date().toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }), controls: true },
   slides: [{ align: "top" as const, text: "# Um título que promete um ==passo a passo==\nUma linha que explica o contexto.\n\n## 01 Primeira parte\n### Uma ideia por bloco\n- Um fato com número.\n- Outro fato com número." }],
 };
 

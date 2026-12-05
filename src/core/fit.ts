@@ -14,9 +14,7 @@ export const LAYOUT = {
 
 export const NOTES = {
   paddingX: 66,
-  statusBar: 124,
-  topNoStatus: 56,
-  controlsTop: 150,
+  top: 64,
   controlsSize: 104,
   dateRow: 76,
   bottomControls: 236,
@@ -46,9 +44,9 @@ export function headerHeight(carousel: Carousel, slide: Slide) {
 }
 
 export function notesTop(carousel: Carousel) {
-  const { statusBar, controls, date } = carousel.notes;
-  let top = statusBar ? NOTES.statusBar : NOTES.topNoStatus;
-  if (controls) top = Math.max(top, NOTES.controlsTop) + NOTES.controlsSize + 20;
+  const { controls, date } = carousel.notes;
+  let top = NOTES.top;
+  if (controls) top += NOTES.controlsSize + 20;
   if (date || carousel.pageNumber) top += NOTES.dateRow;
   return top;
 }

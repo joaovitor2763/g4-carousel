@@ -133,7 +133,7 @@ describe("notes style", () => {
     const measure = await loadMeasure();
     const text = "- linha\n".repeat(26);
     const withChrome = note(text);
-    const bare = note(text, { notes: { statusBar: false, controls: false } });
+    const bare = note(text, { notes: { controls: false } });
     expect(fitSlide(bare, bare.slides[0]!, measure).available).toBeGreaterThan(fitSlide(withChrome, withChrome.slides[0]!, measure).available);
   });
 

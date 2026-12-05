@@ -156,8 +156,6 @@ export function CarouselEditor({ id }: { id: string }) {
             <Section title="Nota">
               <div className="flex flex-col gap-4">
                 <TextField label="Data" optional value={carousel.notes.date} onChange={(date) => set({ notes: { ...carousel.notes, date } })} placeholder="4 de dezembro de 2026 às 7:12" />
-                <Switch label="Barra de status" checked={carousel.notes.statusBar} onCheckedChange={(statusBar) => set({ notes: { ...carousel.notes, statusBar } })} />
-                {carousel.notes.statusBar && <TextField label="Hora" value={carousel.notes.time} onChange={(time) => set({ notes: { ...carousel.notes, time } })} maxLength={8} />}
                 <Switch label="Botões e barra de ferramentas" checked={carousel.notes.controls} onCheckedChange={(controls) => set({ notes: { ...carousel.notes, controls } })} />
                 <Switch label="Número da página (1/4)" checked={carousel.pageNumber} onCheckedChange={(pageNumber) => set({ pageNumber })} />
               </div>

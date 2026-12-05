@@ -197,25 +197,6 @@ const ICONS = {
   compose: ["M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7", "M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"],
 };
 
-function StatusBar({ time, color }: { time: string; color: string }) {
-  return (
-    <div style={{ display: "flex", position: "absolute", left: 0, top: 36, width: "100%", height: 64, alignItems: "center", justifyContent: "space-between", paddingLeft: 96, paddingRight: 96, boxSizing: "border-box" }}>
-      <div style={{ display: "flex", fontSize: 40, fontWeight: 600, color }}>{time}</div>
-      <div style={{ display: "flex", alignItems: "center" }}>
-        <div style={{ display: "flex", alignItems: "flex-end", height: 30, marginRight: 22 }}>
-          {[12, 18, 24, 30].map((h) => (
-            <div key={h} style={{ display: "flex", width: 7, height: h, marginLeft: 4, borderRadius: 2, background: color }} />
-          ))}
-        </div>
-        <div style={{ display: "flex", width: 58, height: 30, borderRadius: 9, border: `3px solid ${color}`, padding: 3, opacity: 0.95 }}>
-          <div style={{ display: "flex", width: "78%", height: "100%", borderRadius: 4, background: color }} />
-        </div>
-        <div style={{ display: "flex", width: 4, height: 12, marginLeft: 3, borderRadius: 2, background: color, opacity: 0.6 }} />
-      </div>
-    </div>
-  );
-}
-
 function NotesSlide({ carousel, slide, index, assets }: SlideProps) {
   const { width, height } = FORMATS[carousel.format];
   const palette = NOTE_PALETTES[carousel.theme];
@@ -225,14 +206,13 @@ function NotesSlide({ carousel, slide, index, assets }: SlideProps) {
   const { notes } = carousel;
   const image = imageBlock({ slide, fit, hasText, src: slide.image ? assets.images.get(slide.image.src) : undefined, placeholder: palette.placeholder, captionColor: palette.muted });
   const colors = { text: palette.text, accent: carousel.accent, highlightBackground: withAlpha(carousel.accent, carousel.theme === "dark" ? 0.3 : 0.42), highlightText: carousel.theme === "dark" ? carousel.accent : undefined };
-  const controlsTop = Math.max(notes.statusBar ? NOTES.statusBar : NOTES.topNoStatus, NOTES.controlsTop);
-  const dateTop = (notes.controls ? controlsTop + NOTES.controlsSize + 20 : notes.statusBar ? NOTES.statusBar : NOTES.topNoStatus);
+  const controlsTop = NOTES.top;
+  const dateTop = notes.controls ? controlsTop + NOTES.controlsSize + 20 : NOTES.top;
   const circle = (size: number, children: ReactNode, extra: Record<string, number> = {}) => (
     <div style={{ display: "flex", position: "absolute", width: size, height: size, borderRadius: size, background: palette.chrome, alignItems: "center", justifyContent: "center", ...extra }}>{children}</div>
   );
   return (
     <div style={{ display: "flex", width, height, background: palette.background, fontFamily: "Inter", position: "relative" }}>
-      {notes.statusBar && <StatusBar time={notes.time} color={palette.text} />}
       {notes.controls && (
         <>
           {circle(NOTES.controlsSize, <Icon size={46} color={palette.icon} paths={ICONS.back} strokeWidth={2.4} />, { left: 48, top: controlsTop })}

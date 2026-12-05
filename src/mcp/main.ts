@@ -12,7 +12,7 @@ import { createStore } from "../store/files.ts";
 const service = createService(createStore());
 const server = new McpServer({ name: "g4-carousel", version: "0.1.0" });
 
-const GUIDE = `Dois estilos: post (cabeçalho de perfil + texto + imagem opcional, estilo tweet) e notes (nota de celular: barra de status, data, título com ==destaque==, seções numeradas e itens).
+const GUIDE = `Dois estilos: post (cabeçalho de perfil + texto + imagem opcional, estilo tweet) e notes (nota de celular: botões, data, título com ==destaque==, seções numeradas e itens).
 Formatos: portrait 1080×1350 (4:5), tall 1080×1440 (3:4, o mais comum em notes), square 1080×1080.
 Fluxo: carousel_create → carousel_inspect (confira fits) → carousel_edit para ajustar → carousel_preview para ver um slide → carousel_render para exportar.
 Texto: **negrito**, ==destaque==, # título, ## 01 seção, ### subtítulo, - item; linha em branco separa parágrafos. Post: uma ideia por slide, capa curta (textSize xl). Notes: o tamanho automático é o mesmo em todos os slides.
