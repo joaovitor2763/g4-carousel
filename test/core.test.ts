@@ -177,6 +177,12 @@ describe("review regressions", () => {
     expect(next.slides[0]!.image).toMatchObject({ src: PNG_1x1, fit: "cover", position: "above", rounded: false, caption: "Foto: Ana" });
   });
 
+  it("stores the feed caption through a settings operation", () => {
+    const next = applyOperation(base(), { op: "settings", set: { caption: "Legenda com #hashtag" } });
+    expect(next.caption).toBe("Legenda com #hashtag");
+    expect(next.slides).toEqual(base().slides);
+  });
+
   it("wraps a word wider than the slide instead of cutting it", async () => {
     const measure = await loadMeasure();
     const carousel = parseCarousel({ ...EXAMPLE, slides: [{ text: "https://example.com/" + "a".repeat(120), textSize: "lg" }] });

@@ -19,6 +19,7 @@ export const SettingsPatchSchema = z.object({
     .optional(),
   header: z.object({ avatar: z.boolean(), name: z.boolean(), handle: z.boolean(), verified: z.boolean() }).partial().optional(),
   pageNumber: z.boolean().optional(),
+  caption: z.string().max(2200).optional(),
 });
 
 const ImagePatchSchema = z

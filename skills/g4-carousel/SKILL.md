@@ -28,7 +28,7 @@ Para guardar no editor, use `carousel create spec.json`. O `id` que volta serve 
 | `post`  | Post com foto, nome, selo e @ (`profile`, `header`); texto e imagem       | `portrait` (4:5)     |
 | `notes` | Nota de celular: data, título com destaque, seções numeradas e itens      | `tall` (3:4)         |
 
-`theme`: `light` ou `dark`. `accent`: cor do destaque (`#rrggbb`).
+`theme`: `light` ou `dark`. `accent`: cor do destaque (`#rrggbb`). `caption`: legenda do post no feed (fora dos slides).
 
 ## Texto
 

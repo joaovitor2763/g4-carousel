@@ -1,14 +1,25 @@
 import { useSyncExternalStore } from "react";
+import { withTransition } from "./transitions";
 
 const subscribe = (cb: () => void) => {
   window.addEventListener("popstate", cb);
   return () => window.removeEventListener("popstate", cb);
 };
 
-export function navigate(href: string) {
-  window.history.pushState(null, "", href);
-  window.dispatchEvent(new PopStateEvent("popstate"));
-  window.scrollTo({ top: 0 });
+const before = new Set<(href: string) => Promise<void> | void>();
+
+export function beforeNavigate(prepare: (href: string) => Promise<void> | void) {
+  before.add(prepare);
+  return () => void before.delete(prepare);
+}
+
+export async function navigate(href: string) {
+  await Promise.all([...before].map((prepare) => Promise.race([prepare(href), new Promise((done) => setTimeout(done, 400))])));
+  withTransition(() => {
+    window.history.pushState(null, "", href);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.scrollTo({ top: 0 });
+  });
 }
 
 export function usePathname() {
@@ -22,6 +33,6 @@ export function setupLinks() {
     const href = link?.getAttribute("href");
     if (!link || !href || link.target === "_blank" || link.hasAttribute("download") || !href.startsWith("/") || href.startsWith("/api/")) return;
     event.preventDefault();
-    navigate(href);
+    void navigate(href);
   });
 }

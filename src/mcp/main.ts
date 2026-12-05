@@ -20,6 +20,7 @@ const GUIDE = `Dois estilos: post (cabeçalho de perfil + texto + imagem opciona
 Formatos: portrait 1080×1350 (4:5), tall 1080×1440 (3:4, o mais comum em notes), square 1080×1080.
 Fluxo: carousel_create → carousel_inspect (confira fits) → carousel_edit para ajustar → carousel_preview para ver um slide → carousel_render para exportar.
 Texto: **negrito**, ==destaque==, # título, ## 01 seção, ### subtítulo, - item; linha em branco separa parágrafos. Post: uma ideia por slide, capa curta (textSize xl). Notes: o tamanho automático é o mesmo em todos os slides.
+Legenda do post (caption): texto do feed, fora dos slides; o editor mostra como fica no Instagram e no X.
 Imagens: URL https, data URI ou caminho absoluto de arquivo local. Ao salvar, o arquivo local vira uma cópia guardada (asset:), e o editor passa a mostrá-la.`;
 
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });

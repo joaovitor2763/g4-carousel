@@ -4,8 +4,16 @@ import { api, ApiError, type Warning } from "./api";
 
 export type SaveState = "idle" | "saving" | "saved" | "error";
 
+const preloaded = new Map<string, Carousel>();
+
+export async function preloadCarousel(id: string) {
+  const carousel = await api.get(id);
+  preloaded.set(id, carousel);
+  return carousel;
+}
+
 export function useCarousel(id: string) {
-  const [carousel, setCarousel] = useState<Carousel | undefined>();
+  const [carousel, setCarousel] = useState<Carousel | undefined>(() => preloaded.get(id));
   const [loadError, setLoadError] = useState<string | undefined>();
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState<string | undefined>();
@@ -16,7 +24,13 @@ export function useCarousel(id: string) {
   const inflight = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
-    api.get(id).then(setCarousel, (error: Error) => setLoadError(error.message));
+    api.get(id).then(
+      (fresh) => {
+        preloaded.delete(id);
+        setCarousel((current) => (current && JSON.stringify(current) === JSON.stringify(fresh) ? current : fresh));
+      },
+      (error: Error) => setLoadError(error.message),
+    );
   }, [id]);
 
   const flush = useCallback(async () => {
