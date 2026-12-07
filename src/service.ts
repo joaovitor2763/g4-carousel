@@ -84,7 +84,7 @@ export function createService(store: Store) {
     }
   }
 
-  async function inspect(carousel: Carousel, options: { allowFiles?: boolean } = {}) {
+  async function inspect(carousel: Carousel, options: { allowFiles?: boolean; baseDir?: string } = {}) {
     const env = await resolveAssets(carousel, { ...options, resolveAsset: store.resolveAsset });
     const { width, height } = FORMATS[carousel.format];
     return {

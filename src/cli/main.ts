@@ -76,8 +76,8 @@ async function main() {
       return print(await writeOutput(value, values, baseDir));
     }
     case "check": {
-      const { value } = await readJson(arg1);
-      return print(await service.inspect(parseCarousel(value), { allowFiles: true }));
+      const { value, baseDir } = await readJson(arg1);
+      return print(await service.inspect(parseCarousel(value), { allowFiles: true, baseDir }));
     }
     case "example":
       return print(values.style === "notes" ? NOTES_EXAMPLE : EXAMPLE);

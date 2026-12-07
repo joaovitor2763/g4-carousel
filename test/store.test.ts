@@ -1,6 +1,9 @@
+import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { EXAMPLE } from "../src/core/schema.ts";
 import { createService } from "../src/service.ts";
@@ -31,6 +34,16 @@ describe("store", () => {
     const saved = await service.create({ ...EXAMPLE, slides: [{ text: "a", image: { src: "photo.png" } }] }, { baseDir: specDir });
     expect(saved.slides[0]!.image!.src).toMatch(/^asset:[a-f0-9]{64}\.png$/);
     expect((await service.warnings(saved)).filter((w) => /imagem/i.test(w.message))).toEqual([]);
+    await rm(specDir, { recursive: true, force: true });
+  });
+
+  it("checks a local image path relative to the spec folder", async () => {
+    const specDir = await mkdtemp(path.join(tmpdir(), "carousel-spec-"));
+    await writeFile(path.join(specDir, "photo.png"), PNG);
+    await writeFile(path.join(specDir, "spec.json"), JSON.stringify({ ...EXAMPLE, slides: [{ text: "a", image: { src: "photo.png" } }] }));
+    const cli = fileURLToPath(new URL("../bin/carousel.mjs", import.meta.url));
+    const { stdout } = await promisify(execFile)(process.execPath, [cli, "check", path.join(specDir, "spec.json")], { cwd: tmpdir(), env: { ...process.env, CAROUSEL_DATA: dir } });
+    expect(JSON.parse(stdout).slides[0].imageSize).toBeTruthy();
     await rm(specDir, { recursive: true, force: true });
   });
 
